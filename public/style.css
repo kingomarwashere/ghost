@@ -824,11 +824,14 @@ body.navigating #nav-speed-float { display: flex; }
 #install-btn:hover { background: rgba(255,255,255,.12); }
 
 /* ── Install toast ────────────────────────────── */
-/* Sit ABOVE the idle-bar (search/settings), not on top of it — bottom:20px let this
-   toast overlap #idle-bar (bottom:0) and, at z-index 1500, swallow every tap on the
-   "Where to?" bar + Settings gear. Use the same clearance as #toast / #park-toast. */
+/* Anchor bottom-LEFT, clear of the two contested zones: sit ABOVE #idle-bar
+   (search/settings, bottom:0) via the 90px clearance, and cap the width so the bar
+   never reaches the bottom-right FAB column (report/record). A full-width toast at
+   z-index 1500 with pointer-events swallowed every tap on whichever control it
+   overlapped — the search bar on desktop, the report FAB on mobile. */
 #install-toast {
-  position: absolute; bottom: calc(90px + env(safe-area-inset-bottom)); left: 12px; right: 12px; z-index: 1500;
+  position: absolute; bottom: calc(90px + env(safe-area-inset-bottom));
+  left: 12px; right: auto; width: min(420px, calc(100vw - 96px)); z-index: 1500;
   background: var(--glass); border: 1px solid var(--line-2);
   backdrop-filter: blur(var(--glass-blur)) saturate(1.3);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.3);
