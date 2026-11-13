@@ -1211,7 +1211,7 @@ body:not(.nav-3d) #street-labels-overlay { display: none; }
 
 /* ── Compass widget — Waze-style rotating N/S diamond ── */
 #compass-widget {
-  position: fixed; top: calc(env(safe-area-inset-top, 0px) + 120px); right: 14px; z-index: 1001;
+  position: fixed; top: calc(env(safe-area-inset-top, 0px) + 176px); right: 14px; z-index: 1001;
   width: 50px; height: 50px; cursor: pointer;
   background: var(--glass); border: 1px solid var(--line-2);
   border-radius: 50%;
@@ -1957,7 +1957,7 @@ body.navigating #gta-hud {
 #score-modal-nick {
   width: 100%; box-sizing: border-box; padding: 12px 14px;
   background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.15);
-  border-radius: 10px; color: #fff; font-size: 1rem; font-family: inherit;
+  border-radius: 10px; color: var(--text); font-size: 1rem; font-family: inherit;
   outline: none; margin-bottom: 14px;
 }
 #score-modal-nick:focus { border-color: #fbbf24; }
@@ -1977,7 +1977,7 @@ body.navigating #gta-hud {
   font-size: 1.1rem; font-weight: 900; color: #fbbf24; margin-bottom: 16px;
 }
 #lb-close {
-  background: rgba(255,255,255,.1); border: none; color: #fff;
+  background: rgba(127,127,127,.18); border: none; color: var(--text);
   width: 30px; height: 30px; border-radius: 50%; cursor: pointer; font-size: .9rem;
 }
 #lb-list { max-height: 55vh; overflow-y: auto; }
@@ -1989,7 +1989,7 @@ body.navigating #gta-hud {
 .lb-rank.gold   { color: #fbbf24; }
 .lb-rank.silver { color: #94a3b8; }
 .lb-rank.bronze { color: #d97706; }
-.lb-name { flex: 1; font-weight: 700; color: #fff; font-size: .92rem; }
+.lb-name { flex: 1; font-weight: 700; color: var(--text); font-size: .92rem; }
 .lb-stars { font-size: .85rem; letter-spacing: 1px; }
 .lb-score { font-weight: 900; color: #fbbf24; font-size: .95rem; }
 .lb-loading { text-align: center; padding: 20px; color: var(--muted); }

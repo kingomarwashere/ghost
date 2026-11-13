@@ -401,9 +401,9 @@ const map = new maplibregl.Map({
   // shows the already-loaded lower-zoom tiles instantly instead of blank-then-popcorn.
   maxTileCacheSize: 1000,
 });
-// Compass shown + pitch-visualising so two-finger rotate/tilt is discoverable and
-// one tap snaps back to north-up (otherwise free rotation strands people sideways).
-map.addControl(new maplibregl.NavigationControl({showCompass:true, visualizePitch:true}), 'bottom-left');
+// The app has its own #compass-widget (appears when rotated, tap to reset north),
+// so the NavigationControl is zoom-only to avoid a duplicate/overlapping compass.
+map.addControl(new maplibregl.NavigationControl({showCompass:false}), 'bottom-left');
 // Expose map to the 3D car module (car3d.js, loaded as a deferred ES module)
 window.ghostMap = map;
 window.maplibregl = maplibregl;
@@ -5130,52 +5130,20 @@ $$('recenter-btn').addEventListener('click',()=>{
    Snaps to 0° or 38° on release. Overrides inline transform so it takes
    priority over the CSS class, then clears after snap so CSS class owns it.
 ──────────────────────────────────────────────────────────────────────── */
-/* ── Two-finger vertical drag → native MapLibre pitch ─────────────────────
-   Drag UP = more pitch (street-level immersion), drag DOWN = flatten to 2D.
-   MapLibre setPitch is WebGL-native: no CSS, proper perspective projection.
-──────────────────────────────────────────────────────────────────────── */
-(()=>{
-  const MAX=75, SENS=0.6;
-  let g=null;
-
-  map.getCanvas().addEventListener('touchstart',e=>{
-    if(e.touches.length!==2){g=null;return;}
-    const [t0,t1]=[e.touches[0],e.touches[1]];
-    g={midY0:(t0.clientY+t1.clientY)/2,dist0:Math.hypot(t0.clientX-t1.clientX,t0.clientY-t1.clientY),pitch0:map.getPitch(),mode:null};
-  },{passive:true});
-
-  map.getCanvas().addEventListener('touchmove',e=>{
-    if(e.touches.length!==2||!g) return;
-    const [t0,t1]=[e.touches[0],e.touches[1]];
-    const midY=(t0.clientY+t1.clientY)/2;
-    const dist=Math.hypot(t0.clientX-t1.clientX,t0.clientY-t1.clientY);
-    const dY=midY-g.midY0, dDist=Math.abs(dist-g.dist0);
-    if(!g.mode&&(Math.abs(dY)>9||dDist>9))
-      g.mode=Math.abs(dY)>dDist*0.85?'tilt':'pinch';
-    if(g.mode!=='tilt') return;
-    e.preventDefault();
-    const newPitch=Math.max(0,Math.min(MAX, g.pitch0-dY*SENS));
-    map.setPitch(newPitch);
-    document.body.classList.toggle('nav-3d',newPitch>4);
-    perspective3D=(newPitch>4);
-  },{passive:false});
-
-  function onUp(){
-    if(!g||g.mode!=='tilt'){g=null;return;}
-    const cur=map.getPitch(); g=null;
-    if(cur>MAX*0.28){
-      map.easeTo({pitch:MAX,duration:280,easing:t=>t<0.5?2*t*t:1-Math.pow(-2*t+2,2)/2});
-      if(!perspective3D) enable3DView(); else document.body.classList.add('nav-3d');
-      perspective3D=true;
-    } else {
-      map.easeTo({pitch:0,duration:280});
-      if(perspective3D) disable3DView(); else document.body.classList.remove('nav-3d');
-      perspective3D=false;
-    }
-  }
-  map.getCanvas().addEventListener('touchend',onUp,{passive:true});
-  map.getCanvas().addEventListener('touchcancel',onUp,{passive:true});
-})();
+/* ── Two-finger tilt is handled NATIVELY by MapLibre ──────────────────────
+   A custom canvas touch handler used to live here and intercept two-finger
+   gestures to drive pitch itself — but it FOUGHT MapLibre's own native
+   two-finger zoom/rotate/pitch, so on the idle map two fingers felt broken and
+   users had to add a THIRD finger (which slipped past its touches.length===2
+   check). Removed — MapLibre's native touchPitch/touchZoomRotate own all
+   two-finger manipulation now. We only mirror the resulting pitch into the 3D
+   UI state (street labels etc.) while idle; nav manages its own 3D state. */
+map.on('pitch', () => {
+  if (navState === 'navigating') return;
+  const p = map.getPitch();
+  document.body.classList.toggle('nav-3d', p > 4);
+  perspective3D = p > 4;
+});
 
 function resetNorthUp(){
   headingUpMode=false;
