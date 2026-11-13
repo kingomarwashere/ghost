@@ -5109,6 +5109,25 @@ function updateCompass(){
 // Wire map rotate event (fires on setBearing AND two-finger gesture)
 map.on('rotate', updateCompass);
 
+/* ── TEMP touch/gesture debug readout (opt-in: add ?gdebug to the URL, or
+   localStorage.gdebug='1'). Shows live finger count + the map's zoom/bearing/
+   pitch so we can see exactly what two fingers do on the idle map. Remove later. */
+if (location.search.includes('gdebug') || localStorage.getItem('gdebug') === '1') {
+  localStorage.setItem('gdebug', '1');
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;top:64px;left:8px;z-index:999999;background:rgba(0,0,0,.82);color:#2bff88;font:12px/1.35 ui-monospace,monospace;padding:7px 9px;border-radius:7px;pointer-events:none;white-space:pre;box-shadow:0 2px 10px rgba(0,0,0,.5)';
+  document.body.appendChild(d);
+  let touches = 0, maxTouches = 0, last = '—';
+  const upd = (tag) => {
+    if (tag) last = tag;
+    d.textContent = `fingers: ${touches} (max ${maxTouches})\nstate: ${navState}\nlast gesture: ${last}\nzoom ${map.getZoom().toFixed(2)}  brg ${map.getBearing().toFixed(0)}°  pitch ${map.getPitch().toFixed(0)}°`;
+  };
+  ['touchstart','touchmove','touchend','touchcancel'].forEach(ev =>
+    document.addEventListener(ev, (e) => { touches = e.touches.length; if (touches > maxTouches) maxTouches = touches; if (ev==='touchend'||ev==='touchcancel') maxTouches = touches; upd(); }, { passive: true }));
+  map.on('zoom', () => upd('ZOOM')); map.on('rotate', () => upd('ROTATE')); map.on('pitch', () => upd('PITCH')); map.on('dragstart', () => upd('PAN'));
+  upd();
+}
+
 $$('compass-widget').addEventListener('click', resetNorthUp);
 $$('recenter-btn').addEventListener('click',()=>{
   userPanning=false;

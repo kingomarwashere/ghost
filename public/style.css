@@ -118,6 +118,14 @@ html.theme-light {
   --e4: 0 -10px 48px rgba(150,30,95,.16), 0 -1px 0 var(--line);
 }
 
+/* Light-mode text fixes — elements hardcoded white that sit on token-surface
+   cards (which go light), so the text was invisible. Scoped to light only. */
+html.theme-light .chal-label,
+html.theme-light .replay-title,
+html.theme-light #score-modal-banked,
+html.theme-light .acct-name,
+html.theme-light .accel-time { color: var(--text); }
+
 /* ── Shared material / utility layer ──────────────────────────────────────
    Reusable recipes so every panel, button and sheet shares one look. */
 .glass {
