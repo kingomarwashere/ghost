@@ -237,8 +237,7 @@ body {
   text-shadow: 0 0 18px rgba(255,0,153,.5);
 }
 /* the ◈ diamond glyph before the wordmark carries the accent, so GHOST stays clean white */
-#logo-text::before { content:'◈'; color: var(--accent); margin-right: 7px; font-size: .8em;
-  text-shadow: 0 0 12px var(--accent-glow); }
+#logo-text::before { content: none; }
 /* Filters can outnumber the phone's width (9+ toggles) — let the row scroll
    horizontally inside the pill instead of clipping the last buttons off-screen.
    Hidden scrollbar + a right-edge fade hint that there's more to swipe to. */
