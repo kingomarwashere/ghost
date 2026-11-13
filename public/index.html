@@ -9,6 +9,10 @@
   <meta name="apple-mobile-web-app-title" content="GHOST">
   <meta name="mobile-web-app-capable" content="yes">
 
+  <!-- Phosphor icons — duotone (primary) + fill. TODO: self-host for offline/PWA. -->
+  <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/duotone/style.css">
+  <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+
   <!-- ── SEO ─────────────────────────────────────── -->
   <title>Ghost — Live Police & Speed Camera Map + Free GPS Navigation (Australia)</title>
   <meta name="description" content="Ghost is a free Waze-style navigation app for Australia: live crowdsourced police sightings, fixed speed & red-light camera alerts, real-time turn-by-turn GPS, traffic and school-zone warnings. No sign-up.">
@@ -391,25 +395,25 @@
         </button>
       </div>
     </div>
-    <button id="style-more-btn" aria-expanded="false">✨ Fun styles</button>
+    <button id="style-more-btn" aria-expanded="false"><i class="ph-duotone ph-sparkle"></i> Fun styles</button>
 
     <div class="settings-section-label" style="margin-top:18px">Display mode</div>
     <div id="lighting-toggle">
-      <button class="lighting-btn" data-lighting="auto">🌓 Auto</button>
-      <button class="lighting-btn" data-lighting="day">☀️ Day</button>
-      <button class="lighting-btn" data-lighting="night">🌙 Night</button>
+      <button class="lighting-btn" data-lighting="auto"><i class="ph-duotone ph-circle-half"></i> Auto</button>
+      <button class="lighting-btn" data-lighting="day"><i class="ph-duotone ph-sun"></i> Day</button>
+      <button class="lighting-btn" data-lighting="night"><i class="ph-duotone ph-moon"></i> Night</button>
     </div>
 
     <div class="settings-section-label" style="margin-top:18px">Alerts & navigation</div>
     <div id="settings-toggles">
-      <label class="setting-row"><span>📻 Radio guidance</span>     <input type="checkbox" id="s-voice"   checked></label>
-      <label class="setting-row"><span>📷 Camera alerts</span>      <input type="checkbox" id="s-camera"  checked></label>
-      <label class="setting-row"><span>🚓 Police alerts</span>      <input type="checkbox" id="s-police"  checked></label>
-      <label class="setting-row"><span>📳 Haptic feedback</span>    <input type="checkbox" id="s-haptic"  checked></label>
-      <label class="setting-row"><span>🔋 Battery / data saver</span><input type="checkbox" id="s-saver"></label>
-      <label class="setting-row"><span>🚫 Avoid tolls by default</span><input type="checkbox" id="s-tolls" checked></label>
-      <label class="setting-row"><span>📍 Choose custom start point</span><input type="checkbox" id="s-choosestart"></label>
-      <label class="setting-row"><span>⏱️ Acceleration timer</span><input type="checkbox" id="s-acceltimer"></label>
+      <label class="setting-row"><span><i class="ph-duotone ph-radio"></i> Radio guidance</span>     <input type="checkbox" id="s-voice"   checked></label>
+      <label class="setting-row"><span><i class="ph-duotone ph-video-camera"></i> Camera alerts</span>      <input type="checkbox" id="s-camera"  checked></label>
+      <label class="setting-row"><span><i class="ph-duotone ph-shield-checkered"></i> Police alerts</span>      <input type="checkbox" id="s-police"  checked></label>
+      <label class="setting-row"><span><i class="ph-duotone ph-vibrate"></i> Haptic feedback</span>    <input type="checkbox" id="s-haptic"  checked></label>
+      <label class="setting-row"><span><i class="ph-duotone ph-battery-high"></i> Battery / data saver</span><input type="checkbox" id="s-saver"></label>
+      <label class="setting-row"><span><i class="ph-duotone ph-money"></i> Avoid tolls by default</span><input type="checkbox" id="s-tolls" checked></label>
+      <label class="setting-row"><span><i class="ph-duotone ph-map-pin"></i> Choose custom start point</span><input type="checkbox" id="s-choosestart"></label>
+      <label class="setting-row"><span><i class="ph-duotone ph-timer"></i> Acceleration timer</span><input type="checkbox" id="s-acceltimer"></label>
     </div>
     <div id="accel-range-row" style="display:none">
       <div class="settings-section-label" style="margin-top:12px">Accel range (km/h)</div>
@@ -423,18 +427,18 @@
       </div>
     </div>
 
-    <button id="open-icons-btn" type="button">🎨 Icons &amp; emojis</button>
+    <button id="open-icons-btn" type="button"><i class="ph-duotone ph-palette"></i> Icons &amp; emojis</button>
 
-    <button id="open-daily-btn" style="position:relative;width:100%;margin-top:16px;padding:14px;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.4);border-radius:12px;color:#4ade80;font-weight:800;font-size:.95rem;cursor:pointer;font-family:inherit">🎯 Daily Challenges <span id="daily-streak-chip" class="hidden"></span><span id="daily-badge" class="daily-badge">0/3</span></button>
-    <button id="open-replays-btn" style="width:100%;margin-top:10px;padding:14px;background:rgba(236,72,153,.12);border:1px solid rgba(236,72,153,.4);border-radius:12px;color:#f472b6;font-weight:800;font-size:.95rem;cursor:pointer;font-family:inherit">🎬 My Replays</button>
-    <button id="open-leaderboard-btn" style="width:100%;margin-top:10px;padding:14px;background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.4);border-radius:12px;color:#fbbf24;font-weight:800;font-size:.95rem;cursor:pointer;font-family:inherit">🏆 Most Wanted Leaderboard</button>
-    <button id="open-cw-gallery-btn" style="width:100%;margin-top:10px;padding:14px;background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.4);border-radius:12px;color:#60a5fa;font-weight:800;font-size:.95rem;cursor:pointer;font-family:inherit">👮 Cop Watch Feed</button>
+    <button id="open-daily-btn" style="position:relative;width:100%;margin-top:16px;padding:14px;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.4);border-radius:12px;color:#4ade80;font-weight:800;font-size:.95rem;cursor:pointer;font-family:inherit"><i class="ph-duotone ph-target"></i> Daily Challenges <span id="daily-streak-chip" class="hidden"></span><span id="daily-badge" class="daily-badge">0/3</span></button>
+    <button id="open-replays-btn" style="width:100%;margin-top:10px;padding:14px;background:rgba(236,72,153,.12);border:1px solid rgba(236,72,153,.4);border-radius:12px;color:#f472b6;font-weight:800;font-size:.95rem;cursor:pointer;font-family:inherit"><i class="ph-duotone ph-film-slate"></i> My Replays</button>
+    <button id="open-leaderboard-btn" style="width:100%;margin-top:10px;padding:14px;background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.4);border-radius:12px;color:#fbbf24;font-weight:800;font-size:.95rem;cursor:pointer;font-family:inherit"><i class="ph-duotone ph-trophy"></i> Most Wanted Leaderboard</button>
+    <button id="open-cw-gallery-btn" style="width:100%;margin-top:10px;padding:14px;background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.4);border-radius:12px;color:#60a5fa;font-weight:800;font-size:.95rem;cursor:pointer;font-family:inherit"><i class="ph-duotone ph-eye"></i> Cop Watch Feed</button>
 
-    <div class="settings-section-label" style="margin-top:18px">🏎️ Your ride</div>
+    <div class="settings-section-label" style="margin-top:18px"><i class="ph-duotone ph-car-profile"></i> Your ride</div>
     <div id="car-showroom"><canvas id="car-showroom-canvas"></canvas><span id="car-showroom-name"></span></div>
     <div id="car-color-row" class="hidden"></div>
     <div id="car-grid"></div>
-    <button id="request-car-btn" type="button">🚗 Request a car</button>
+    <button id="request-car-btn" type="button"><i class="ph-duotone ph-car"></i> Request a car</button>
 
     <div class="settings-section-label" style="margin-top:18px">Units</div>
     <div id="unit-toggle">
@@ -442,15 +446,15 @@
       <button class="unit-btn" data-unit="mph">mph</button>
     </div>
 
-    <button id="install-btn" class="hidden">⬇ Add to home screen</button>
+    <button id="install-btn" class="hidden"><i class="ph-duotone ph-download-simple"></i> Add to home screen</button>
 
     <div class="settings-section-label" style="margin-top:18px">Learn</div>
     <nav id="guide-links">
-      <a href="#" id="replay-intro">✨ How Ghost works</a>
-      <a href="/guide">📖 Driver's guide</a>
-      <a href="/speed-cameras-sydney">📷 Speed cameras in Sydney</a>
-      <a href="/nsw-red-light-cameras">🚦 NSW red-light cameras</a>
-      <a href="/how-police-alerts-work">👮 How police alerts work</a>
+      <a href="#" id="replay-intro"><i class="ph-duotone ph-sparkle"></i> How Ghost works</a>
+      <a href="/guide"><i class="ph-duotone ph-book-open"></i> Driver's guide</a>
+      <a href="/speed-cameras-sydney"><i class="ph-duotone ph-camera"></i> Speed cameras in Sydney</a>
+      <a href="/nsw-red-light-cameras"><i class="ph-duotone ph-traffic-signal"></i> NSW red-light cameras</a>
+      <a href="/how-police-alerts-work"><i class="ph-duotone ph-shield-checkered"></i> How police alerts work</a>
     </nav>
   </div>
 </div>

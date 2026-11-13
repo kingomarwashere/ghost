@@ -145,7 +145,21 @@ function isDark(lat, lng) {
   return local < sr || local > ss;
 }
 
+// Uniform chrome theme: flip the whole UI between the light-pink and dark-pink
+// palettes (html.theme-light / .theme-dark) off the same day/night setting that
+// drives the map. day → light, night → dark, auto → solar.
+function applyChromeTheme(){
+  let dark;
+  if(prefs.lighting==='night') dark=true;
+  else if(prefs.lighting==='day') dark=false;
+  else { try{ const c=map.getCenter(); dark=isDark(c.lat,c.lng); }catch(_){ dark=true; } }
+  const h=document.documentElement;
+  h.classList.toggle('theme-dark', dark);
+  h.classList.toggle('theme-light', !dark);
+}
+
 function autoNightCheck() {
+  applyChromeTheme();
   if (prefs.styleOverride && prefs.lighting === 'auto') return;
   const c = map.getCenter();
   if(prefs.lighting === 'night'){
@@ -371,6 +385,10 @@ const emptyFC = () => ({type:'FeatureCollection',features:[]});
 
 // MapLibre GL JS — native WebGL pitch/bearing/3D
 const _savedPos = JSON.parse(localStorage.getItem('radar_lastpos') ?? 'null');
+// Set the uniform chrome theme as early as possible — BEFORE the (WebGL) map is
+// created — so the UI theme never depends on the map initialising. For 'auto' this
+// falls back to dark, then autoNightCheck() resolves the solar value on style.load.
+applyChromeTheme();
 const map = new maplibregl.Map({
   container:'map',
   style: VECTOR_STYLES[prefs.mapStyle] || VECTOR_STYLES.voyager,
