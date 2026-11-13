@@ -867,6 +867,11 @@ body.navigating #nav-speed-float { display: flex; }
 #style-sheet #install-btn i,
 #style-sheet #guide-links a i { color: var(--accent); }
 
+/* Report-sheet Phosphor icons: white glyphs on the coloured category/sub-type tiles. */
+#rpt-categories .rpt-icon i, #rpt-subtypes .rpt-sub-icon i { color: #fff; font-size: 26px; line-height: 1; }
+.qr-emoji i[class*="ph-"] { font-size: 1.5em; line-height: 1; }
+.cw-type-btn i[class*="ph-"] { font-size: 1.05em; vertical-align: -.12em; }
+
 #install-btn {
   display: block; width: 100%; margin-top: 16px;
   background: rgba(255,255,255,0.07); border: 1px solid var(--border);

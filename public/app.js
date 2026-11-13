@@ -1821,6 +1821,17 @@ document.querySelectorAll('.filter-btn').forEach(btn=>{
 /* ═══════════════════════════════════════════════
    REPORT FLOW — Waze-style two-step bottom sheet
 ═══════════════════════════════════════════════ */
+// Emoji → Phosphor icon for the report sub-type tiles (keeps the single source of
+// truth in REPORT_CATS below; the render maps the emoji to a duotone glyph).
+const PH_ICON = {
+  '🚓':'shield-checkered','👁️':'eye-slash','↩️':'arrow-u-up-left','↪️':'arrow-u-up-right',
+  '📷':'camera','🔴':'camera','💥':'warning-octagon','🚗':'traffic-signal','☠️':'skull',
+  '🟡':'traffic-signal','💀':'warning','🕳️':'circle-dashed','💣':'warning-diamond','🐄':'cow',
+  '🚧':'traffic-cone','👷':'wrench','🔽':'arrow-fat-down','🌧️':'cloud-rain','🌫️':'cloud-fog',
+  '🌊':'wave-triangle','💨':'wind','🦺':'prohibit','➡️':'arrow-right','🚘':'car-profile',
+};
+const phGlyph = (emoji) => PH_ICON[emoji] ? `<i class="ph-duotone ph-${PH_ICON[emoji]}"></i>` : emoji;
+
 const REPORT_CATS = {
   police: {
     label:'Police', emoji:'🚓', title:'Report police',
@@ -1934,7 +1945,7 @@ document.querySelectorAll('.rpt-cat').forEach(btn=>{
     // Build sub-type buttons
     $$('rpt-subtypes').innerHTML = cat.subtypes.map((s,i)=>`
       <button class="rpt-sub${i===0?' selected':''}" data-key="${s.key}">
-        <div class="rpt-sub-icon" style="background:${s.bg}">${s.emoji}</div>
+        <div class="rpt-sub-icon" style="background:${s.bg}">${phGlyph(s.emoji)}</div>
         <span>${s.label}</span>
       </button>`).join('');
     selSubKey = cat.subtypes[0].key;
