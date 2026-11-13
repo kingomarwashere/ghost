@@ -698,9 +698,11 @@ body.navigating #nav-speed-float { display: flex; }
 }
 #style-sheet {
   position: relative; z-index: 1; width: 100%;
-  background: linear-gradient(180deg, var(--s1), var(--s0)); border-radius: var(--r-xl) var(--r-xl) 0 0;
-  border-top: 1px solid var(--line-2);
-  box-shadow: var(--e4);
+  /* Indigo midnight glass — lifts the panel off flat near-black with a cool,
+     premium blue gradient + a faint cool top hairline-glow. */
+  background: linear-gradient(180deg, #19213a, #0c0f1a); border-radius: var(--r-xl) var(--r-xl) 0 0;
+  border-top: 1px solid rgba(130,160,255,.18);
+  box-shadow: var(--e4), inset 0 1px 0 rgba(150,175,255,.10);
   padding: 18px 16px calc(16px + env(safe-area-inset-bottom));
   animation: slideUp .26s var(--ease-out);
   max-height: 80dvh; overflow-y: auto;
