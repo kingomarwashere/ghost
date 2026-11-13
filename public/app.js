@@ -409,16 +409,14 @@ window.ghostMap = map;
 window.maplibregl = maplibregl;
 window.dispatchEvent(new Event('ghostmap-ready'));
 
-// Inside the native iOS (WKWebView) shell, WebKit's own pinch gesture recognizer
-// can swallow two-finger gestures before the map canvas receives them — users had
-// to add a THIRD finger to zoom. Claiming WebKit's gesture events (the page is
-// already user-scalable=no, so there's nothing to zoom) lets the map's normal
-// two-finger pinch through. Scoped to the app so the website is untouched.
-if (window.__GHOST_NATIVE__) {
-  ['gesturestart', 'gesturechange', 'gestureend'].forEach((ev) =>
-    document.addEventListener(ev, (e) => e.preventDefault(), { passive: false }),
-  );
-}
+// iOS (mobile Safari AND the WKWebView app): claim WebKit's own two-finger gesture
+// recognizer so the map canvas receives the raw two-finger touches. Otherwise WebKit
+// swallows them and the user needs a THIRD finger to zoom/rotate/pitch. The page is
+// user-scalable=no everywhere (nothing to page-zoom), and these `gesture*` events
+// only fire on iOS/Safari, so running this unconditionally is safe everywhere.
+['gesturestart', 'gesturechange', 'gestureend'].forEach((ev) =>
+  document.addEventListener(ev, (e) => e.preventDefault(), { passive: false }),
+);
 
 // On every style.load (initial + setStyle calls): fix labels, add custom layers
 let _mapReady = false;
