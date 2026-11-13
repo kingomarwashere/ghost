@@ -170,7 +170,16 @@ body {
 /* MapLibre GL canvas container — full viewport, WebGL handles all 3D projection */
 #map {
   position: absolute; inset: 0; z-index: 0;
+  /* Hand ALL multi-finger gestures to MapLibre instead of letting the (WK)WebView
+     arbitrate them. Without this the browser only cleanly passes pinch-zoom through
+     and muddles the two-finger rotate/pitch twist — so the map couldn't be freely
+     spun 360° or tilted. MapLibre drives pan/zoom/rotate/pitch itself from here. */
+  touch-action: none;
 }
+/* Aircraft popup photo (planespotters.net) — hidden until a photo loads */
+.pp-photo:empty { display: none; }
+.pp-photo img { width: 100%; display: block; border-radius: 10px; margin-bottom: 6px; background: #0d1117; }
+.pp-photo .pp-credit { display: block; font-size: 9px; opacity: .55; margin: -2px 0 6px; }
 /* body.nav-3d used only for UI state (street labels, controls visibility) —
    actual 3D is done by map.setPitch() in WebGL, not CSS transforms */
 .hidden { display: none !important; }
@@ -222,7 +231,7 @@ body {
   width: 36px; height: 36px;
   background: transparent; border: 1px solid transparent;
   border-radius: var(--r-pill); color: #fff; cursor: pointer;
-  font-size: .95rem; padding: 0; opacity: .34;
+  font-size: .95rem; padding: 0; opacity: .5;
   transition: opacity var(--t-fast) var(--ease-out), background var(--t-fast) var(--ease-out),
               border-color var(--t-fast) var(--ease-out), box-shadow var(--t) var(--ease-out),
               transform var(--t-fast) var(--ease-out);
@@ -241,20 +250,23 @@ body {
 /* Planner slides UP from bottom. JS sets display:flex before animating in,
    and restores display:none after animating out (see openPlanner/closePlanner). */
 #route-planner {
-  position: absolute; bottom: 0; left: 0; right: 0; z-index: 1100;
+  /* Waze-style bottom sheet: opens at a PEEK height (fields + a couple of recent
+     searches), drags up to full via the handle, and when an input is focused
+     `_syncPlannerH` lifts it above the keyboard so results stay visible. */
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 1100;
+  height: var(--planner-h, 70dvh);
+  max-height: 92dvh;
   background: linear-gradient(180deg, var(--s1), var(--s0));
   border-radius: var(--r-xl) var(--r-xl) 0 0;
   border-top: 1px solid var(--line-2);
-  max-height: 100dvh; overflow: hidden;
+  overflow: hidden;
   display: none; /* JS sets to flex before animating */
   flex-direction: column;
   transform: translateY(100%);
-  transition: transform var(--t-slow) var(--ease-sheet);
-  box-shadow: var(--e4);
+  transition: transform var(--t-slow) var(--ease-sheet), height .28s var(--ease-sheet);
+  box-shadow: 0 -16px 50px rgba(0,0,0,.5);
 }
-#route-planner.planner-open {
-  transform: translateY(0);
-}
+#route-planner.planner-open { transform: translateY(0); }
 #planner-top { flex-shrink: 0; }
 #search-results {
   flex: 1; min-height: 0; /* critical: allows flex child to shrink below content height */
@@ -2289,6 +2301,13 @@ body.navigating #cw-fab {
   background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15);
   color: rgba(255,255,255,.75); font-weight: 700; font-size: .8rem; font-family: inherit;
 }
+/* Destructive — in-app account deletion (App Store 5.1.1(v)). */
+.acct-btn-delete {
+  width: 100%; margin-top: 8px; padding: 11px; border-radius: 10px; cursor: pointer;
+  background: rgba(255,45,85,.08); border: 1px solid rgba(255,45,85,.35);
+  color: #ff5a73; font-weight: 700; font-size: .82rem; font-family: inherit;
+}
+.acct-btn-delete:disabled { opacity: .55; cursor: default; }
 
 #account-modal {
   position: fixed; inset: 0; z-index: 4000;
@@ -2684,3 +2703,178 @@ body.saver #congestion-glow,
 body.saver [class*="pulse"] {
   animation: none !important;
 }
+
+/* ─────────────────────────────────────────────────────────────────────────
+   Native-app feel — scoped to the iOS/Android WebView shell only (the native
+   client adds .ghost-native to <html>). The public website is unaffected.
+   Removes the browser "tells" so the app reads as a native app, not a web page.
+   ───────────────────────────────────────────────────────────────────────── */
+html.ghost-native,
+html.ghost-native body {
+  overscroll-behavior: none;            /* no rubber-band / pull-to-refresh bounce */
+  -webkit-tap-highlight-color: transparent;
+}
+html.ghost-native,
+html.ghost-native button,
+html.ghost-native .pill,
+html.ghost-native .filter-btn,
+html.ghost-native .avoid-pill,
+html.ghost-native .search-result,
+html.ghost-native #planner-top,
+html.ghost-native #topbar {
+  -webkit-touch-callout: none;          /* no long-press context menu on controls */
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* …but keep text selection where it's genuinely useful (typing / reading). */
+html.ghost-native input,
+html.ghost-native textarea,
+html.ghost-native [contenteditable] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* ── First-run intro + legend ───────────────────────────────────────────── */
+#intro-overlay {
+  position: fixed; inset: 0; z-index: 4000;
+  background: rgba(4,6,8,.82); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  display: flex; align-items: center; justify-content: center; padding: 22px;
+  padding-top: calc(22px + env(safe-area-inset-top)); padding-bottom: calc(22px + env(safe-area-inset-bottom));
+}
+#intro-overlay.hidden { display: none; }
+#intro-card {
+  position: relative; width: 100%; max-width: 380px;
+  background: linear-gradient(180deg, var(--s1), var(--s0));
+  border: 1px solid var(--line-2); border-radius: 22px;
+  padding: 26px 22px 18px; box-shadow: 0 20px 60px rgba(0,0,0,.6);
+}
+#intro-skip {
+  position: absolute; top: 14px; right: 14px; background: none; border: none;
+  color: var(--text-mute); font-family: var(--font-ui); font-size: .82rem; cursor: pointer; padding: 6px 8px;
+}
+.intro-slide { text-align: center; }
+.intro-slide[hidden] { display: none; }
+.intro-emoji { font-size: 3rem; line-height: 1; margin: 6px 0 14px; }
+.intro-slide h2 { font-family: var(--font-display); font-size: 1.4rem; color: var(--text); margin: 0 0 10px; }
+.intro-slide p { color: var(--text-dim); font-size: .95rem; line-height: 1.5; margin: 0 auto; max-width: 300px; }
+.intro-slide p b { color: var(--text); }
+.intro-legend {
+  margin-top: 18px; text-align: left; display: flex; flex-direction: column; gap: 9px;
+  background: var(--s2); border: 1px solid var(--line); border-radius: 14px; padding: 13px 14px;
+}
+.lg-row { display: flex; align-items: center; gap: 11px; color: var(--text-dim); font-size: .88rem; }
+.lg-ico { width: 24px; text-align: center; font-size: 1.1rem; flex-shrink: 0; }
+.lg-cluster {
+  background: var(--accent); color: var(--on-accent); border-radius: 50%; width: 22px; height: 22px;
+  display: inline-flex; align-items: center; justify-content: center; font-size: .78rem; font-weight: 800;
+}
+#intro-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 22px; }
+#intro-dots { display: flex; gap: 7px; }
+#intro-dots .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--line-2); transition: all .2s; }
+#intro-dots .dot.active { background: var(--accent); width: 20px; border-radius: 4px; }
+#intro-next {
+  background: var(--accent); color: var(--on-accent); border: none; border-radius: 12px;
+  padding: 12px 24px; font-family: var(--font-ui); font-weight: 800; font-size: .92rem; cursor: pointer;
+  min-height: 44px; box-shadow: var(--glow-accent-sm);
+}
+#intro-next:active { transform: scale(.96); }
+
+/* ── Layers button + sheet ──────────────────────────────────────────────── */
+#layers-btn {
+  flex: 0 0 auto; width: 40px; height: 40px; margin-left: 2px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--s2); border: 1px solid var(--line-2); border-radius: var(--r-pill);
+  color: var(--text-dim); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: background var(--t-fast) var(--ease-out), transform var(--t-fast) var(--ease-out);
+}
+#layers-btn:active { transform: scale(.9); }
+#layers-sheet { position: fixed; inset: 0; z-index: 2400; display: flex; align-items: flex-end; justify-content: center; }
+#layers-sheet.hidden { display: none; }
+#layers-bg { position: absolute; inset: 0; background: rgba(4,6,8,.55); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+#layers-card {
+  position: relative; width: 100%; max-width: 480px;
+  background: linear-gradient(180deg, var(--s1), var(--s0));
+  border: 1px solid var(--line-2); border-bottom: none;
+  border-radius: 22px 22px 0 0; padding: 8px 14px calc(16px + env(safe-area-inset-bottom));
+  max-height: 72vh; overflow-y: auto; box-shadow: 0 -16px 50px rgba(0,0,0,.5);
+  animation: layersUp .26s var(--ease-sheet);
+}
+@keyframes layersUp { from { transform: translateY(24px); opacity: .4; } to { transform: translateY(0); opacity: 1; } }
+#layers-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 4px 12px; position: sticky; top: 0; }
+#layers-head > span { font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; color: var(--text); }
+#layers-close { background: var(--s2); border: 1px solid var(--line-2); color: var(--text-dim);
+  width: 32px; height: 32px; border-radius: 50%; cursor: pointer; font-size: .9rem; }
+.layer-row {
+  display: flex; align-items: center; gap: 13px; width: 100%;
+  padding: 12px 8px; min-height: 56px; border-radius: 14px; cursor: pointer;
+  background: none; border: none; text-align: left; -webkit-tap-highlight-color: transparent;
+}
+.layer-row:active { background: var(--s2); }
+.layer-row + .layer-row { border-top: 1px solid var(--line); }
+.layer-ico { width: 30px; height: 30px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; opacity: .95; }
+.layer-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.layer-name { color: var(--text); font-weight: 700; font-size: .95rem; }
+.layer-sub  { color: var(--text-mute); font-size: .78rem; }
+/* iOS-style switch */
+.layer-switch { flex-shrink: 0; width: 46px; height: 28px; border-radius: 999px; background: var(--s3); border: 1px solid var(--line-2); position: relative; transition: background var(--t-fast) var(--ease-out); }
+.layer-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform var(--t-fast) var(--ease-out); box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+.layer-row[aria-pressed="true"] .layer-switch { background: var(--success); border-color: transparent; }
+.layer-row[aria-pressed="true"] .layer-switch::after { transform: translateX(18px); }
+
+/* ── Secondary-actions speed-dial ───────────────────────────────────────── */
+/* The three idle secondary FABs now live behind one "+" so the corners stay
+   calm. Their original buttons are hidden and driven by the dial items. */
+#cw-fab, #park-fab { display: none !important; }
+#rec-fab { display: none; }                 /* hidden while idle (lives in the dial) */
+body.recording #rec-fab { display: flex; }  /* …but floats on its own while recording, to show the timer */
+
+#more-dial {
+  position: fixed; z-index: 1009; right: 16px;
+  bottom: calc(156px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
+}
+body.previewing #more-dial, body.searching #more-dial, body.navigating #more-dial,
+body.cams-open #more-dial { display: none; }
+
+#more-fab {
+  width: 56px; height: 56px; border-radius: var(--r-lg);
+  display: flex; align-items: center; justify-content: center;
+  background: var(--s2); border: 1px solid var(--line-2); color: var(--text);
+  box-shadow: var(--e3); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: transform var(--t) var(--ease-out), background var(--t-fast) var(--ease-out);
+}
+#more-fab:active { transform: scale(.92); }
+#more-dial.open #more-fab { transform: rotate(135deg); background: var(--s3); }
+
+#more-actions {
+  display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
+  pointer-events: none;
+}
+.more-item {
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 8px 8px 8px 14px; border-radius: var(--r-pill);
+  background: var(--s1); border: 1px solid var(--line-2); color: var(--text);
+  font-family: var(--font-ui); font-weight: 600; font-size: .86rem; cursor: pointer;
+  box-shadow: var(--e2); white-space: nowrap;
+  opacity: 0; transform: translateY(10px) scale(.9); transition: opacity var(--t) var(--ease-out), transform var(--t) var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+}
+#more-dial.open #more-actions { pointer-events: auto; }
+#more-dial.open .more-item { opacity: 1; transform: none; }
+#more-dial.open .more-item:nth-child(1) { transition-delay: .02s; }
+#more-dial.open .more-item:nth-child(2) { transition-delay: .06s; }
+#more-dial.open .more-item:nth-child(3) { transition-delay: .10s; }
+.more-item:active { background: var(--s2); }
+.mi-ico { width: 38px; height: 38px; flex-shrink: 0; border-radius: 50%; background: var(--s3);
+  display: inline-flex; align-items: center; justify-content: center; font-size: 1.1rem; }
+.mi-lbl { padding-left: 2px; }
+
+/* ── Map-style "Fun styles" collapse ────────────────────────────────────── */
+#style-more { display: contents; }               /* children flow into #style-grid */
+#style-more.collapsed { display: none; }
+#style-more-btn {
+  margin-top: 10px; width: 100%; padding: 10px; border-radius: 12px; cursor: pointer;
+  background: var(--s2); border: 1px solid var(--line); color: var(--text-dim);
+  font-family: var(--font-ui); font-weight: 600; font-size: .84rem;
+}
+#style-more-btn[aria-expanded="true"] { color: var(--text); }

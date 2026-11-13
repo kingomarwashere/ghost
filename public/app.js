@@ -383,11 +383,24 @@ const map = new maplibregl.Map({
   // shows the already-loaded lower-zoom tiles instantly instead of blank-then-popcorn.
   maxTileCacheSize: 1000,
 });
-map.addControl(new maplibregl.NavigationControl({showCompass:false}), 'bottom-left');
+// Compass shown + pitch-visualising so two-finger rotate/tilt is discoverable and
+// one tap snaps back to north-up (otherwise free rotation strands people sideways).
+map.addControl(new maplibregl.NavigationControl({showCompass:true, visualizePitch:true}), 'bottom-left');
 // Expose map to the 3D car module (car3d.js, loaded as a deferred ES module)
 window.ghostMap = map;
 window.maplibregl = maplibregl;
 window.dispatchEvent(new Event('ghostmap-ready'));
+
+// Inside the native iOS (WKWebView) shell, WebKit's own pinch gesture recognizer
+// can swallow two-finger gestures before the map canvas receives them — users had
+// to add a THIRD finger to zoom. Claiming WebKit's gesture events (the page is
+// already user-scalable=no, so there's nothing to zoom) lets the map's normal
+// two-finger pinch through. Scoped to the app so the website is untouched.
+if (window.__GHOST_NATIVE__) {
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach((ev) =>
+    document.addEventListener(ev, (e) => e.preventDefault(), { passive: false }),
+  );
+}
 
 // On every style.load (initial + setStyle calls): fix labels, add custom layers
 let _mapReady = false;
@@ -572,7 +585,7 @@ function clearMarkers(arr){ arr.forEach(m=>m.remove()); arr.length=0; }
 // so an unchanged report keeps its existing DOM node instead of being rebuilt.
 const reportMarkerById=new Map();
 function clearReportMarkers(){ for(const e of reportMarkerById.values()) e.marker.remove(); reportMarkerById.clear(); }
-const REPORT_NAME={police:'5-0',speed_trap:'Speed trap',accident:'Crash',hazard:'Hazard',traffic:'Traffic',closure:'Closure',roadwork:'Roadwork',weather:'Weather',blocked_lane:'Blocked lane'};
+const REPORT_NAME={police:'Police',speed_trap:'Speed trap',accident:'Crash',hazard:'Hazard',traffic:'Traffic',closure:'Closure',roadwork:'Roadwork',weather:'Weather',blocked_lane:'Blocked lane'};
 // Popup HTML for a report — recomputed each time so the "Xm ago" age and vote
 // counts are always current (not frozen at marker-creation time), and the emoji
 // reflects any user icon override.
@@ -690,10 +703,11 @@ function makeSvgIcon(glyph, accent, size=42){
   const html = markerTile(inner, { ring: accent, glow: accent+'59', size });
   return { el:()=>{ const d=document.createElement('div'); d.innerHTML=html; return d.firstChild; } };
 }
-const MK_A={speed:'#22d3ee',red_light:'#ef4444',speed_trap:'#f59e0b',accident:'#ef4444',hazard:'#fbbf24',
+const MK_A={police:'#4a9eff',speed:'#22d3ee',red_light:'#ef4444',speed_trap:'#f59e0b',accident:'#ef4444',hazard:'#fbbf24',
   roadwork:'#f97316',traffic:'#f59e0b',closure:'#ef4444',weather:'#38bdf8',blocked_lane:'#fb923c',
   average_speed:'#a78bfa',bus_lane:'#f59e0b'};
 const MK_G={
+  police:`<path d="M12 2.4 L19.5 5.2 V11 C19.5 15.6 16.2 18.9 12 21.6 C7.8 18.9 4.5 15.6 4.5 11 V5.2 Z" fill="#fff"/><path d="M12 6.6 l1.25 2.6 2.85 .25 -2.15 1.9 .62 2.8 L12 15.7 9.43 14.15 10.05 11.35 7.9 9.45 l2.85 -.25z" fill="${MK_A.police}"/>`,
   speed:`<rect x="2.5" y="8.5" width="12" height="8.5" rx="1.8" fill="#fff"/><circle cx="8.5" cy="12.7" r="2.7" fill="#0b0b12"/><circle cx="8.5" cy="12.7" r="1.1" fill="${MK_A.speed}"/><rect x="14.6" y="10" width="4" height="5.5" rx="1" fill="#fff"/><path d="M18 3.4 l-3 4.4 h2.3 l-2.7 4" stroke="#fbbf24" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>`,
   red_light:`<rect x="7.5" y="2.8" width="9" height="18.4" rx="3.4" fill="#fff"/><circle cx="12" cy="7.4" r="2.2" fill="${MK_A.red_light}"/><circle cx="12" cy="12" r="2.2" fill="#3b3b46"/><circle cx="12" cy="16.6" r="2.2" fill="#3b3b46"/><path d="M4.6 7.4h2.6M4.6 16.6h2.6M16.8 7.4h2.6M16.8 16.6h2.6" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>`,
   speed_trap:`<rect x="3" y="9" width="10.5" height="8" rx="1.7" fill="#fff"/><circle cx="8" cy="13" r="2.4" fill="#0b0b12"/><circle cx="8" cy="13" r="1" fill="${MK_A.speed_trap}"/><path d="M16 8 a6 6 0 0 1 0 8 M18.4 6 a9 9 0 0 1 0 12" stroke="${MK_A.speed_trap}" stroke-width="1.7" stroke-linecap="round"/>`,
@@ -709,7 +723,9 @@ const MK_G={
 };
 const svgIcon=(k)=>makeSvgIcon(MK_G[k], MK_A[k]);
 const ICONS = {
-  police:        makePoliceFlashIcon(), // keep the signature pig/flash cop marker
+  // Default: a neutral police badge (App Store / CarPlay review-safe). The pig
+  // "cop" skin (makePoliceFlashIcon) stays available — pick 🐷 in Settings → Icons.
+  police:        svgIcon('police'),
   speed_trap:    svgIcon('speed_trap'),
   accident:      svgIcon('accident'),
   hazard:        svgIcon('hazard'),
@@ -730,7 +746,7 @@ const ICONS = {
    prefs.icons[key] holds the override; empty falls back to the default below. */
 const DEFAULT_ICON_EMOJI = {
   // map markers + report buttons (report categories reuse these keys)
-  police:'🐷', speed_trap:'📷', accident:'💥', hazard:'💀', traffic:'🚗',
+  police:'🚓', speed_trap:'📷', accident:'💥', hazard:'💀', traffic:'🚗',
   closure:'🚧', roadwork:'👷', weather:'🌧️', blocked_lane:'🦺',
   speed:'📷', red_light:'🚦', average_speed:'🎯', bus_lane:'🚌',
   // near-me search shortcuts
@@ -1133,7 +1149,7 @@ const OVERPASS_CAT = {
   anz:                 ['[amenity=bank][name~"ANZ",i]','🏦'],
   nab:                 ['[amenity=bank][name~"NAB",i]','🏦'],
   // Other
-  police:              ['[amenity=police]','🐷'],
+  police:              ['[amenity=police]','🚓'],
   gym:                 ['[leisure~"fitness_centre|gym"]','🏋️'],
   fitness:             ['[leisure~"fitness_centre|gym"]','🏋️'],
   'anytime fitness':   ['[leisure=fitness_centre][name~"Anytime",i]','🏋️'],
@@ -1242,7 +1258,7 @@ function placeEmoji(r) {
   if(k==='railway') return v==='tram_stop'?'🚋':'🚆';
   if(k==='public_transport') return '🚉';
   if(k==='aeroway') return '✈️';
-  if(k==='amenity'){const m={hospital:'🏥',clinic:'🏥',pharmacy:'💊',fuel:'⛽',restaurant:'🍽️',cafe:'☕',fast_food:'🍔',bar:'🍺',bank:'🏦',school:'🏫',university:'🎓',library:'📚',police:'🐷',fire_station:'🚒',cinema:'🎬',theatre:'🎭'};return m[v]||'📍';}
+  if(k==='amenity'){const m={hospital:'🏥',clinic:'🏥',pharmacy:'💊',fuel:'⛽',restaurant:'🍽️',cafe:'☕',fast_food:'🍔',bar:'🍺',bank:'🏦',school:'🏫',university:'🎓',library:'📚',police:'🚓',fire_station:'🚒',cinema:'🎬',theatre:'🎭'};return m[v]||'📍';}
   if(k==='tourism'){return {hotel:'🏨',motel:'🏨',museum:'🏛️',attraction:'⭐',viewpoint:'🔭',beach:'🏖️',zoo:'🦁'}[v]||'⭐';}
   if(k==='shop') return '🛍️';
   if(k==='leisure'){return {park:'🌳',sports_centre:'🏋️',stadium:'🏟️',golf_course:'⛳',swimming_pool:'🏊',beach:'🏖️'}[v]||'🌿';}
@@ -1387,7 +1403,7 @@ async function announceCop(r, more){
     where=p.district||p.locality||p.suburb||p.city||p.town||p.village||p.name||p.county||'';
   }catch{}
   const extra=more>0?` (+${more} more)`:'';
-  showToast(where?`🐷 Pig located at ${where}${extra}`:`🐷 Pig reported nearby${extra}`, 3800);
+  showToast(where?`🚓 Police reported at ${where}${extra}`:`🚓 Police reported nearby${extra}`, 3800);
   if(prefs.haptic&&navigator.vibrate) navigator.vibrate(30);
 }
 
@@ -1574,7 +1590,38 @@ function planePopupHtml(p){
   if(p.alt!=null)rows.push(`⬆️ ${p.alt.toLocaleString()} ft`);
   if(p.gs!=null) rows.push(`💨 ${p.gs} kt`);
   rows.push(`🧭 ${Math.round(p.track)}°`);
-  return `<strong>${escHtml(title)}</strong>`+rows.map(r=>`<p>${r}</p>`).join('');
+  const photo=p.hex?`<div class="pp-photo" id="ppimg-${escHtml(p.hex)}"></div>`:'';
+  return `${photo}<strong>${escHtml(title)}</strong>`+rows.map(r=>`<p>${r}</p>`).join('');
+}
+
+// Photo of the actual airframe — shows the type + airline livery (Qantas etc.) at
+// a glance — from the free planespotters.net API, looked up by ICAO24 hex (falling
+// back to registration). Cached per hex (incl. '' for "no photo") so reopening a
+// popup is instant and we don't hit the API on every 10s refresh. Fails silent.
+const _planePhoto=new Map();
+async function loadPlanePhoto(hex,reg){
+  if(!hex) return;
+  const inject=html=>{ const el=document.getElementById('ppimg-'+hex); if(el) el.innerHTML=html; };
+  if(_planePhoto.has(hex)){ inject(_planePhoto.get(hex)); return; }
+  let html='';
+  try{
+    const urls=[`https://api.planespotters.net/pub/photos/hex/${encodeURIComponent(hex)}`];
+    if(reg) urls.push(`https://api.planespotters.net/pub/photos/reg/${encodeURIComponent(reg)}`);
+    let photo=null;
+    for(const u of urls){
+      const r=await fetch(u); if(!r.ok) continue;
+      const j=await r.json();
+      if(j&&Array.isArray(j.photos)&&j.photos.length){ photo=j.photos[0]; break; }
+    }
+    const src=photo&&(photo.thumbnail_large?.src||photo.thumbnail?.src);
+    if(src){
+      const link=photo.link||'https://www.planespotters.net/';
+      const who=photo.photographer?`© ${escHtml(photo.photographer)} · `:'';
+      html=`<a href="${escHtml(link)}" target="_blank" rel="noopener"><img src="${escHtml(src)}" alt="Aircraft photo" loading="lazy"></a><span class="pp-credit">${who}planespotters.net</span>`;
+    }
+  }catch(_){}
+  _planePhoto.set(hex,html);
+  inject(html);
 }
 async function loadAircraft(){
   if(!visibleLayers.aircraft && !visibleLayers.polair){
@@ -1603,12 +1650,15 @@ async function loadAircraft(){
         ex.p=p; ex.marker.setLngLat([p.lng,p.lat]);
         ex.inner.style.transform=`rotate(${p.track}deg)`;
         ex.label.textContent=planeLabelText(p);
-        ex.marker.getPopup()?.setHTML(planePopupHtml(p));
+        const pop=ex.marker.getPopup();
+        pop?.setHTML(planePopupHtml(p));
+        if(pop?.isOpen()) loadPlanePhoto(p.hex,p.reg); // re-inject photo after setHTML wiped the slot
         continue;
       }
       if(ex){ ex.marker.remove(); aircraftMarkers.delete(hex); } // police state flipped → rebuild icon
       const {wrap,inner,label}=aircraftEl(p);
       const popup=new maplibregl.Popup({offset:16,maxWidth:'240px'}).setHTML(planePopupHtml(p));
+      popup.on('open',()=>loadPlanePhoto(p.hex,p.reg)); // lazy-load the airframe photo when opened
       const marker=new maplibregl.Marker({element:wrap,anchor:'center'}).setLngLat([p.lng,p.lat]).setPopup(popup).addTo(map);
       aircraftMarkers.set(hex,{marker,inner,label,police:!!p.police,p});
     }
@@ -1755,9 +1805,9 @@ document.querySelectorAll('.filter-btn').forEach(btn=>{
 ═══════════════════════════════════════════════ */
 const REPORT_CATS = {
   police: {
-    label:'5-0', emoji:'🐷', title:'Report police',
+    label:'Police', emoji:'🚓', title:'Report police',
     subtypes:[
-      {key:'police',     label:'Police',        emoji:'🐷', bg:'#1a2540'},
+      {key:'police',     label:'Police',        emoji:'🚓', bg:'#1a2540'},
       {key:'hidden',     label:'Hidden',        emoji:'👁️', bg:'#1e2030'},
       {key:'other_side', label:'Other side',    emoji:'↩️', bg:'#222'},
     ]
@@ -2530,7 +2580,9 @@ map.on('rotate',()=>{
 
 function openPlanner(){
   topbar.classList.add('hidden');
-  // Step 1: make element renderable (display:flex) while still off-screen
+  // Step 1: make element renderable (display:flex) while still off-screen.
+  // Clear any inline height left by a previous drag so it opens at the CSS peek.
+  planner.style.height=''; planner.style.transform='';
   planner.style.display='flex';
   // Step 2: two rAF frames so browser has painted before transition starts
   requestAnimationFrame(()=>requestAnimationFrame(()=>planner.classList.add('planner-open')));
@@ -3609,6 +3661,16 @@ const _syncPlannerH=(()=>{
       pl.style.height=''; pl.style.transform='';
     }
   });
+
+  // Tapping a field to type expands the sheet to full so results fill the space
+  // above the keyboard (_syncPlannerH caps it just above the keyboard). Opening
+  // the planner (no focus) leaves it at the CSS peek height showing recents.
+  [fromInput, toInput].forEach(inp=>{
+    inp.addEventListener('focus',()=>{
+      pl.style.transition='height .26s cubic-bezier(.32,.72,0,1)';
+      pl.style.height=window.innerHeight+'px';
+    });
+  });
 })();
 
 /* ═══════════════════════════════════════════════
@@ -3636,6 +3698,13 @@ startNavBtn.addEventListener('click',()=>{ unlockVoice(); startNav(); });
 endNavBtn.addEventListener('click',()=>{ showScoreSubmit(); });
 arrivalDone.addEventListener('click',()=>{arrivalOverlay.classList.add('hidden');showScoreSubmit();});
 
+// Tell the native iOS shell to arm/disarm background hazard alerts in step with
+// turn-by-turn navigation (no-op in the browser). Native only auto-arms if location
+// is already granted, so this never triggers a surprise permission prompt.
+function notifyNativeDrive(on){
+  try{ window.ReactNativeWebView?.postMessage(JSON.stringify({type:'driveMode',on:!!on})); }catch(e){}
+}
+
 function startNav(){
   previewBar.classList.add('hidden');
   document.body.classList.remove('previewing');
@@ -3644,6 +3713,7 @@ function startNav(){
   document.body.classList.add('navigating');
   navFooter.classList.remove('hidden');
   navState='navigating';
+  notifyNativeDrive(true);
   renderParkedCar(); // you're in the car now — hide the parked marker/chip
   currentMidx=0; lastVoice=-1; offCount=0; alertedIds.clear();
   // Fresh GPS state for this trip: drop any stale position (so the first fix isn't
@@ -3719,6 +3789,7 @@ function startNav(){
 
 function endNav(){
   navState='idle';
+  notifyNativeDrive(false);
   if(watchId!=null){navigator.geolocation.clearWatch(watchId);watchId=null;}
   stopGpsWatchdog(); setGpsLost(false); stopDeadReckon();
   stopNavRefresh();
@@ -5997,8 +6068,10 @@ function renderAccountUI(){
         <div class="acct-info"><span class="acct-name">🎮 ${escHtml(currentUser.username)}</span>
           <span class="acct-score">🏆 ${fmtScore(currentUser.score||0)} pts · ${currentUser.trips||0} trips</span></div>
         <button id="acct-logout" class="acct-btn-sm">Log out</button>
-      </div>`;
+      </div>
+      <button id="acct-delete" class="acct-btn-delete">Delete account</button>`;
     $$('acct-logout').addEventListener('click',logout);
+    $$('acct-delete').addEventListener('click',deleteAccount);
   } else {
     box.innerHTML=`<button id="acct-open" class="acct-btn-primary">👤 Sign in / Create account</button>`;
     $$('acct-open').addEventListener('click',openAccountModal);
@@ -6053,6 +6126,21 @@ async function logout(){
   try{ await authFetch('/api/auth/logout',{method:'DELETE'}); }catch{}
   localStorage.removeItem(TOKEN_KEY); currentUser=null; renderAccountUI();
   showToast('Logged out',1800);
+}
+async function deleteAccount(){
+  // Permanent, irreversible — double-confirm. Required by App Store 5.1.1(v).
+  if(!confirm('Permanently delete your account and all your data? This cannot be undone.')) return;
+  if(!confirm('Are you absolutely sure? This erases your account, score, saved places and settings forever.')) return;
+  const btn=$$('acct-delete'); if(btn){ btn.disabled=true; btn.textContent='Deleting…'; }
+  try{
+    const r=await authFetch('/api/auth/account',{method:'DELETE'});
+    if(!r.ok) throw new Error('failed');
+    localStorage.removeItem(TOKEN_KEY); currentUser=null; renderAccountUI();
+    showToast('Your account has been deleted',2600);
+  }catch{
+    if(btn){ btn.disabled=false; btn.textContent='Delete account'; }
+    showToast('Could not delete account — please try again',2600);
+  }
 }
 $$('am-submit')?.addEventListener('click',submitAuth);
 $$('am-close')?.addEventListener('click',closeAccountModal);
@@ -6277,4 +6365,109 @@ $$('score-modal').addEventListener('click',e=>{ if(e.target===$$('score-modal'))
       });
     }catch{ feed.innerHTML='<div class="lb-loading">Could not load feed</div>'; }
   }
+})();
+
+/* ═══════════════════════════════════════════════
+   FIRST-RUN INTRO + LEGEND
+   Shown once (localStorage flag); re-openable from Settings → “How Ghost works”.
+═══════════════════════════════════════════════ */
+(function(){
+  const INTRO_KEY='ghost_intro_v1';
+  const ov=$$('intro-overlay'); if(!ov) return;
+  const slides=[...ov.querySelectorAll('.intro-slide')];
+  const dots=[...ov.querySelectorAll('#intro-dots .dot')];
+  const nextBtn=$$('intro-next'), skipBtn=$$('intro-skip');
+  let i=0;
+  function show(n){
+    i=Math.max(0,Math.min(slides.length-1,n));
+    slides.forEach((s,k)=>{ s.hidden=(k!==i); });
+    dots.forEach((d,k)=>d.classList.toggle('active',k===i));
+    nextBtn.textContent = (i===slides.length-1) ? "Let's go" : 'Next';
+  }
+  function close(){ ov.classList.add('hidden'); try{localStorage.setItem(INTRO_KEY,'1');}catch{} }
+  function open(){ show(0); ov.classList.remove('hidden'); }
+  nextBtn.addEventListener('click',()=>{ if(i>=slides.length-1) close(); else show(i+1); });
+  skipBtn.addEventListener('click',close);
+  ov.addEventListener('click',e=>{ if(e.target===ov) close(); });
+  window.showIntro=open; // Settings “How Ghost works” re-opens it
+  const replay=$$('replay-intro');
+  if(replay) replay.addEventListener('click',e=>{ e.preventDefault(); $$('style-panel')?.classList.add('hidden'); open(); });
+  let seen=null; try{ seen=localStorage.getItem(INTRO_KEY); }catch{}
+  if(!seen) setTimeout(open,650); // let the map paint first
+})();
+
+/* ═══════════════════════════════════════════════
+   LAYERS SHEET — labeled, discoverable map-layer toggles.
+   Mirrors the top-bar .filter-btn controls and drives them directly,
+   so all existing toggle + data-loading logic is reused untouched.
+═══════════════════════════════════════════════ */
+(function(){
+  const sheet=$$('layers-sheet'); if(!sheet) return;
+  const list=$$('layers-list');
+  const SUB={
+    police:'Cops reported by drivers near you',
+    speed:'Fixed speed cameras',
+    red_light:'Red-light cameras',
+    'heatmap-btn':'Where reports cluster',
+    'trafficcam-btn':'Live roadside traffic cameras',
+    'traffic-btn':'Real-time traffic congestion',
+    'pigs-btn':'Every known police spot in NSW',
+    aircraft:'Planes currently overhead',
+    polair:'Police aircraft, live',
+  };
+  const keyOf=btn=>btn.id||btn.dataset.layer||'';
+  function build(){
+    list.innerHTML='';
+    document.querySelectorAll('#filters .filter-btn').forEach(btn=>{
+      const key=keyOf(btn);
+      const svg=btn.querySelector('svg');
+      const row=document.createElement('button');
+      row.className='layer-row'; row.type='button';
+      row.setAttribute('aria-pressed', btn.classList.contains('active')?'true':'false');
+      row.innerHTML=`<span class="layer-ico">${svg?svg.outerHTML:''}</span>`+
+        `<span class="layer-text"><span class="layer-name">${btn.title||key}</span>`+
+        `<span class="layer-sub">${SUB[key]||''}</span></span>`+
+        `<span class="layer-switch"></span>`;
+      row.addEventListener('click',()=>{
+        btn.click(); // reuse existing toggle + data-loading logic
+        row.setAttribute('aria-pressed', btn.classList.contains('active')?'true':'false');
+      });
+      list.appendChild(row);
+    });
+  }
+  const open=()=>{ build(); sheet.classList.remove('hidden'); };
+  const close=()=>sheet.classList.add('hidden');
+  $$('layers-btn')?.addEventListener('click',open);
+  $$('layers-close')?.addEventListener('click',close);
+  $$('layers-bg')?.addEventListener('click',close);
+})();
+
+/* ═══════════════════════════════════════════════
+   SECONDARY-ACTIONS SPEED-DIAL
+   One “+” replaces three always-on corner FABs. Items drive the original
+   (now-hidden) buttons so all existing behaviour is reused untouched.
+═══════════════════════════════════════════════ */
+(function(){
+  const dial=$$('more-dial'), fab=$$('more-fab'); if(!dial||!fab) return;
+  const setOpen=o=>{ dial.classList.toggle('open',o); fab.setAttribute('aria-expanded',o?'true':'false'); };
+  fab.addEventListener('click',e=>{ e.stopPropagation(); setOpen(!dial.classList.contains('open')); });
+  document.addEventListener('click',e=>{ if(!dial.contains(e.target)) setOpen(false); });
+  // If in-browser recording isn't supported, drop the Record item.
+  const recBtn=$$('rec-fab');
+  if(recBtn && recBtn.classList.contains('rec-unsupported'))
+    dial.querySelector('.more-item[data-act="record"]')?.remove();
+  const ACT={ record:'rec-fab', copwatch:'cw-fab', park:'park-fab' };
+  dial.querySelectorAll('.more-item').forEach(btn=>{
+    btn.addEventListener('click',()=>{ setOpen(false); $$(ACT[btn.dataset.act])?.click(); });
+  });
+})();
+
+/* ── Map-style "Fun styles" collapse ─────────────── */
+(function(){
+  const more=$$('style-more'), btn=$$('style-more-btn'); if(!more||!btn) return;
+  btn.addEventListener('click',()=>{
+    const open=more.classList.toggle('collapsed')===false;
+    btn.setAttribute('aria-expanded', open?'true':'false');
+    btn.textContent = open ? '✨ Fewer styles' : '✨ Fun styles';
+  });
 })();

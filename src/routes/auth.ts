@@ -156,4 +156,27 @@ auth.delete('/logout', async (c) => {
   return c.json({ ok: true });
 });
 
+// DELETE /api/auth/account — permanently delete the signed-in user and all of
+// their data. Required by App Store Review Guideline 5.1.1(v) for any app that
+// supports account creation. Wipes every table that carries their user_id.
+auth.delete('/account', async (c) => {
+  const token = c.req.header('Authorization')?.replace('Bearer ', '');
+  if (!token) return c.json({ error: 'unauthorized' }, 401);
+  const sess = await c.env.DB.prepare(
+    'SELECT user_id FROM sessions WHERE token = ? AND expires_at > ?'
+  ).bind(token, Date.now()).first<{ user_id: string }>();
+  if (!sess) return c.json({ error: 'invalid or expired session' }, 401);
+
+  const uid = sess.user_id;
+  await c.env.DB.batch([
+    c.env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(uid),
+    c.env.DB.prepare('DELETE FROM saved_places WHERE user_id = ?').bind(uid),
+    c.env.DB.prepare('DELETE FROM user_prefs WHERE user_id = ?').bind(uid),
+    c.env.DB.prepare('DELETE FROM route_logs WHERE user_id = ?').bind(uid),
+    c.env.DB.prepare('DELETE FROM car_requests WHERE user_id = ?').bind(uid),
+    c.env.DB.prepare('DELETE FROM users WHERE id = ?').bind(uid),
+  ]);
+  return c.json({ ok: true, deleted: true });
+});
+
 export default auth;
