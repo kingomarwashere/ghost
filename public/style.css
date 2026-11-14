@@ -788,12 +788,12 @@ body.navigating #nav-speed-float { display: flex; }
 #icons-modal .im-bg { position: absolute; inset: 0; background: rgba(0,0,0,.6); backdrop-filter: blur(3px); }
 #icons-modal .im-card {
   position: relative; width: 100%; max-width: 400px; max-height: 82vh; overflow-y: auto;
-  background: #14161f; border: 1px solid rgba(255,255,255,.1); border-radius: 18px;
-  padding: 16px; box-shadow: 0 20px 60px rgba(0,0,0,.7);
+  background: var(--s1); border: 1px solid var(--line-2); border-radius: 18px;
+  padding: 16px; box-shadow: var(--e3);
 }
-.im-head { display: flex; align-items: center; justify-content: space-between; font-size: 1.05rem; font-weight: 800; color: #f1f5f9; position: sticky; top: 0; }
+.im-head { display: flex; align-items: center; justify-content: space-between; font-size: 1.05rem; font-weight: 800; color: var(--text); position: sticky; top: 0; background: var(--s1); }
 #im-close { width: 30px; height: 30px; border-radius: 50%; border: none; cursor: pointer; background: rgba(255,255,255,.08); color: #cbd5e1; }
-.im-sub { color: #94a3b8; font-size: .8rem; margin: 4px 0 10px; }
+.im-sub { color: var(--muted); font-size: .8rem; margin: 4px 0 10px; }
 .im-group-label { font-size: .72rem; font-weight: 800; color: #a855f7; text-transform: uppercase; letter-spacing: .04em; margin: 14px 0 4px; }
 .im-row { display: flex; align-items: center; gap: 12px; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,.05); }
 .im-row .im-cur {
