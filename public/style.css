@@ -211,6 +211,16 @@ body {
      spun 360° or tilted. MapLibre drives pan/zoom/rotate/pitch itself from here. */
   touch-action: none;
 }
+/* Belt-and-suspenders: MapLibre sets touch-action on the CANVAS itself based on
+   which handlers are active — and `touch-action` is NOT inherited, so the `none`
+   on the #map parent does NOT cover the canvas. If the canvas ever ends up with
+   `pan-x pan-y` (one handler's class missing), iOS WebKit eats the two-finger
+   pinch and the user needs a THIRD finger. Pin the canvas to none so the map owns
+   every multi-finger gesture in EVERY state (idle included). */
+.maplibregl-canvas-container,
+.maplibregl-canvas {
+  touch-action: none !important;
+}
 /* Aircraft popup photo (planespotters.net) — hidden until a photo loads */
 .pp-photo:empty { display: none; }
 .pp-photo img { width: 100%; display: block; border-radius: 10px; margin-bottom: 6px; background: #0d1117; }

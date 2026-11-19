@@ -5109,21 +5109,49 @@ function updateCompass(){
 // Wire map rotate event (fires on setBearing AND two-finger gesture)
 map.on('rotate', updateCompass);
 
-/* ── TEMP touch/gesture debug readout (opt-in: add ?gdebug to the URL, or
-   localStorage.gdebug='1'). Shows live finger count + the map's zoom/bearing/
-   pitch so we can see exactly what two fingers do on the idle map. Remove later. */
-if (location.search.includes('gdebug') || localStorage.getItem('gdebug') === '1') {
-  localStorage.setItem('gdebug', '1');
+/* ── TEMP touch/gesture debug readout. Auto-ON inside the native app shell so we
+   can diagnose the "two fingers need three" idle-map report on-device without a URL
+   bar/console; also opt-in on the web via ?gdebug or localStorage.gdebug='1'. It now
+   reports the element UNDER the fingers + the canvas's computed touch-action + which
+   MapLibre handler classes are present — the three things that decide whether two
+   fingers reach the map. Long-press the readout to dismiss. Remove once fixed. */
+if (location.search.includes('gdebug') || localStorage.getItem('gdebug') === '1' || window.__GHOST_NATIVE__) {
   const d = document.createElement('div');
-  d.style.cssText = 'position:fixed;top:64px;left:8px;z-index:999999;background:rgba(0,0,0,.82);color:#2bff88;font:12px/1.35 ui-monospace,monospace;padding:7px 9px;border-radius:7px;pointer-events:none;white-space:pre;box-shadow:0 2px 10px rgba(0,0,0,.5)';
+  d.style.cssText = 'position:fixed;top:64px;left:8px;z-index:999999;background:rgba(0,0,0,.86);color:#2bff88;font:11px/1.32 ui-monospace,monospace;padding:7px 9px;border-radius:7px;white-space:pre;box-shadow:0 2px 10px rgba(0,0,0,.5);max-width:72vw';
   document.body.appendChild(d);
-  let touches = 0, maxTouches = 0, last = '—';
+  // Long-press to hide (so it never traps a tester).
+  let _hideT; d.addEventListener('touchstart', () => { _hideT = setTimeout(() => d.remove(), 650); }, { passive: true });
+  d.addEventListener('touchend', () => clearTimeout(_hideT), { passive: true });
+  const cc = () => document.querySelector('.maplibregl-canvas-container');
+  let touches = 0, maxTouches = 0, last = '—', underFinger = '—', firedSinceStart = '—';
+  const describe = (el) => el ? `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).join('.') : ''}`.slice(0, 60) : 'null';
   const upd = (tag) => {
-    if (tag) last = tag;
-    d.textContent = `fingers: ${touches} (max ${maxTouches})\nstate: ${navState}\nlast gesture: ${last}\nzoom ${map.getZoom().toFixed(2)}  brg ${map.getBearing().toFixed(0)}°  pitch ${map.getPitch().toFixed(0)}°`;
+    if (tag) { last = tag; if (firedSinceStart === 'none') firedSinceStart = tag; else if (!firedSinceStart.includes(tag)) firedSinceStart += '+' + tag; }
+    const c = cc();
+    const ta = c ? getComputedStyle(c).touchAction : '(no canvas)';
+    const cls = c ? (c.className.match(/maplibregl-touch-\S+/g) || ['(none)']).join(' ') : '—';
+    d.textContent =
+      `fingers ${touches} (max ${maxTouches})  state ${navState}\n` +
+      `canvas touch-action: ${ta}\n` +
+      `handlers: ${cls}\n` +
+      `under fingers: ${underFinger}\n` +
+      `map events this gesture: ${firedSinceStart}\n` +
+      `last ${last}  z${map.getZoom().toFixed(1)} b${map.getBearing().toFixed(0)} p${map.getPitch().toFixed(0)}`;
   };
   ['touchstart','touchmove','touchend','touchcancel'].forEach(ev =>
-    document.addEventListener(ev, (e) => { touches = e.touches.length; if (touches > maxTouches) maxTouches = touches; if (ev==='touchend'||ev==='touchcancel') maxTouches = touches; upd(); }, { passive: true }));
+    document.addEventListener(ev, (e) => {
+      touches = e.touches.length;
+      if (touches > maxTouches) maxTouches = touches;
+      if (ev === 'touchstart' && touches >= 1 && e.touches.length <= 2) { firedSinceStart = 'none'; }
+      if (touches >= 2) {
+        // Element actually under the two-finger centroid — reveals any overlay.
+        const cx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+        const cy = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        underFinger = describe(document.elementFromPoint(cx, cy));
+      }
+      if (ev === 'touchend' || ev === 'touchcancel') maxTouches = touches;
+      upd();
+    }, { passive: true }));
   map.on('zoom', () => upd('ZOOM')); map.on('rotate', () => upd('ROTATE')); map.on('pitch', () => upd('PITCH')); map.on('dragstart', () => upd('PAN'));
   upd();
 }
@@ -5353,14 +5381,14 @@ function checkProximityAlerts(lat,lng,userHeading,routeIdx){
         alertedIds.add(`c-${camId}-mid`);
         cameraChimeMid();
         if(prefs.haptic&&navigator.vibrate) navigator.vibrate([200,60,200]);
-        speak(`${label}${spokenLimit}`);
+        speak(`${label}${spokenLimit}`,1);
         showAlert({red_light:'🚦',bus_lane:'🚌'}[cam.type]??'📷',`${label}${limitStr}`,fmtDist(gate),false,cam.lat,cam.lng,400,cam._routeDist);
       } else if(gate<400&&!alertedIds.has(`c-${camId}-far`)){
         // Stage 1 — early warning
         alertedIds.add(`c-${camId}-far`);
         cameraChimeFar();
         if(prefs.haptic&&navigator.vibrate) navigator.vibrate(120);
-        speak(`${label} ahead${spokenLimit}, in ${Math.round(gate/50)*50} metres`);
+        speak(`${label} ahead${spokenLimit}, in ${Math.round(gate/50)*50} metres`,1);
         showAlert({red_light:'🚦',bus_lane:'🚌'}[cam.type]??'📷',`${label}${limitStr}`,fmtDist(gate),false,cam.lat,cam.lng,400,cam._routeDist);
       }
 
@@ -5456,14 +5484,37 @@ function unlockVoice(){
   try{ const u=new SpeechSynthesisUtterance(' '); u.volume=0; synth.speak(u); _voiceUnlocked=true; }catch(_){}
 }
 document.addEventListener('pointerdown', unlockVoice, {once:true});
-function speak(text){
-  if(!prefs.voice||!synth||!text) return;
+// Spoken-guidance QUEUE. Turn-by-turn maneuvers (priority 2) must never be cut off
+// by a hazard alert (priority 1) or a status blip (priority 0). We drain utterances
+// one at a time via onend — we never synth.cancel() mid-sentence (that was clobbering
+// a turn instruction the instant a camera alert fired). A watchdog force-advances the
+// queue if iOS drops the onend event, so guidance can never permanently stall.
+let _speakQ=[], _speaking=false, _speakWatch=null;
+function _speakDrain(){
+  if(_speaking||!synth) return;
+  const item=_speakQ.shift();
+  if(!item) return;
+  _speaking=true;
+  const done=()=>{ if(_speakWatch){clearTimeout(_speakWatch);_speakWatch=null;} if(!_speaking)return; _speaking=false; _speakDrain(); };
   try{
-    synth.cancel();
-    const u=new SpeechSynthesisUtterance(text);
+    const u=new SpeechSynthesisUtterance(item.text);
     u.lang='en-AU'; u.rate=1.05; u.volume=1; if(_voice) u.voice=_voice;
+    u.onend=done; u.onerror=done;
+    // Watchdog: ~90ms/char + 900ms slack; if onend never fires, move on anyway.
+    _speakWatch=setTimeout(done, 900+item.text.length*90);
     synth.speak(u);
-  }catch(_){}
+  }catch(_){ _speaking=false; _speakDrain(); }
+}
+function clearSpeak(){ _speakQ=[]; _speaking=false; if(_speakWatch){clearTimeout(_speakWatch);_speakWatch=null;} try{ synth&&synth.cancel(); }catch(_){} }
+function speak(text,priority){
+  if(!prefs.voice||!synth||!text) return;
+  priority=priority||0;
+  if(_speakQ.some(q=>q.text===text)) return;           // de-dupe pending
+  // Insert by priority (higher first), FIFO within a priority.
+  let i=_speakQ.length; while(i>0 && _speakQ[i-1].priority<priority) i--;
+  _speakQ.splice(i,0,{text,priority});
+  if(_speakQ.length>4) _speakQ.length=4;               // drop stale backlog
+  _speakDrain();
 }
 // Speaker/mute toggle on the nav screen (kept in sync with the settings switch).
 (function(){
@@ -5473,16 +5524,16 @@ function speak(text){
   btn.addEventListener('click',()=>{
     prefs.voice=!prefs.voice; savePrefs(); _syncVoiceBtn();
     if(prefs.voice){ unlockVoice(); speak('Voice on'); showToast('🔊 Voice guidance on'); }
-    else { try{ synth&&synth.cancel(); }catch(_){} showToast('🔇 Voice muted'); }
+    else { clearSpeak(); showToast('🔇 Voice muted'); }
   });
 })();
 function checkVoice(mIdx,dist){
   const nextM=maneuvers[mIdx+1]; if(!nextM)return;
   const instr=san(nextM.verbal_pre_transition_instruction??nextM.instruction??'');
   const key=(d)=>`${mIdx}-${d}`;
-  if(dist<=220&&dist>140&&lastVoice!==key('c')){speak(san(nextM.verbal_transition_alert_instruction??instr));lastVoice=key('c');}
-  else if(dist<=550&&dist>440&&lastVoice!==key('b')){speak(`In ${fmtDist(dist)}, ${instr}`);lastVoice=key('b');}
-  else if(dist<=1050&&dist>940&&lastVoice!==key('a')){speak(`In 1 kilometre, ${instr}`);lastVoice=key('a');}
+  if(dist<=220&&dist>140&&lastVoice!==key('c')){speak(san(nextM.verbal_transition_alert_instruction??instr),2);lastVoice=key('c');}
+  else if(dist<=550&&dist>440&&lastVoice!==key('b')){speak(`In ${fmtDist(dist)}, ${instr}`,2);lastVoice=key('b');}
+  else if(dist<=1050&&dist>940&&lastVoice!==key('a')){speak(`In 1 kilometre, ${instr}`,2);lastVoice=key('a');}
 }
 
 /* ═══════════════════════════════════════════════
@@ -5728,7 +5779,7 @@ function arrivalRoast(m){ // m = minutes early
 function triggerArrival(){
   if(arrivedFlag)return; arrivedFlag=true;
   window.Race?.onArrive(); // race: mark me finished (winner detection)
-  speak('You have arrived at your destination.');
+  speak('You have arrived at your destination.',2);
   dingChime(); setTimeout(dingChime,600); setTimeout(dingChime,1200);
   if(prefs.haptic&&navigator.vibrate)navigator.vibrate([300,100,300,100,300]);
   arrivalDest.textContent=toPlace?.name??'your destination';
