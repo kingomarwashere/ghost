@@ -5407,6 +5407,7 @@ function checkProximityAlerts(lat,lng,userHeading,routeIdx){
         alertedIds.add(key);
         const label=r.type==='police'?'Police reported ahead':'Speed trap reported';
         showAlert('🚔',label,fmtDist(d),true,r.lat,r.lng,700);
+        speak(`${label}, ${Math.round(d/50)*50} metres`,1);
         policeChime();
         if(prefs.haptic&&navigator.vibrate) navigator.vibrate([200,100,200]);
       }
@@ -6220,7 +6221,7 @@ $$('open-leaderboard-btn').addEventListener('click',async()=>{
   const list=$$('lb-list');
   list.innerHTML='<div class="lb-loading">Loading…</div>';
   try{
-    const rows=await fetch('/api/leaderboard').then(r=>r.json());
+    const rows=await fetch('/api/leaderboard',{signal:AbortSignal.timeout(6000)}).then(r=>r.json());
     if(!rows.length){list.innerHTML='<div class="lb-loading">No scores yet. Be the first!</div>';return;}
     const rankEmoji=(i)=>i===0?'🥇':i===1?'🥈':i===2?'🥉':`${i+1}`;
     const rankClass=(i)=>i===0?'gold':i===1?'silver':i===2?'bronze':'';
@@ -6389,7 +6390,7 @@ $$('score-modal').addEventListener('click',e=>{ if(e.target===$$('score-modal'))
     feed.innerHTML='<div class="lb-loading">Loading…</div>';
     const url=plate?`/api/copwatch?plate=${encodeURIComponent(plate)}`:'/api/copwatch';
     try{
-      const rows=await fetch(url).then(r=>r.json());
+      const rows=await fetch(url,{signal:AbortSignal.timeout(6000)}).then(r=>r.json());
       if(!rows.length){ feed.innerHTML='<div class="lb-loading">No reports yet. Be the first!</div>'; return; }
       feed.innerHTML='';
       for(const r of rows){
