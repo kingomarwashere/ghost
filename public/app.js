@@ -595,6 +595,8 @@ document.querySelectorAll('.style-btn').forEach(b=>b.classList.toggle('active',b
 ═══════════════════════════════════════════════ */
 let cameraMarkers=[];
 const cameraMarkerEls=new Map(); // camId → wrapper DOM element for ripple updates
+const cameraMarkerById=new Map(); // camId → {marker, wrap} for in-place diffing
+function clearCameraMarkers(){ for(const e of cameraMarkerById.values()) e.marker.remove(); cameraMarkerById.clear(); cameraMarkerEls.clear(); cameraMarkers.length=0; }
 function clearMarkers(arr){ arr.forEach(m=>m.remove()); arr.length=0; }
 // Report markers are diffed (not torn down) each refresh — keyed by report id →
 // {marker, sig}. sig captures the fields that affect the rendered marker/popup,
@@ -1520,14 +1522,16 @@ $$('route-cams-close')?.addEventListener('click',()=> setRouteCamsOpen(false));
 
 async function loadCameras(){
   const nav = navState==='navigating';
-  if(map.getZoom()<9 && !nav){clearMarkers(cameraMarkers);return;}
+  if(map.getZoom()<9 && !nav){clearCameraMarkers();return;}
   const b=map.getBounds();
   const p=new URLSearchParams({swlat:b.getSouth(),swlng:b.getWest(),nelat:b.getNorth(),nelng:b.getEast()});
   try{
     const data=await fetch(`/api/cameras?${p}`).then(r=>r.json());
-    clearMarkers(cameraMarkers);
-    cameraMarkerEls.clear();
-    for(const cam of data){
+    // Cameras are fixed infrastructure — diff against the rendered set and only
+    // add/remove what changed, instead of tearing down and rebuilding every marker
+    // DOM node on each pan/zoom and every 6s nav refresh (the old churn/battery cost).
+    const desired=new Map();
+    for(const cam of (Array.isArray(data)?data:[])){
       const isRed = cam.type==='red_light'||cam.type==='average_speed'||cam.type==='bus_lane';
       if(nav){
         // Driving: show enforcement cameras but ONLY near the active route (both zoomed
@@ -1539,16 +1543,26 @@ async function loadCameras(){
         if(cam.type==='speed' && !visibleLayers.speed) continue;
         if(isRed && !visibleLayers.red_light) continue;
       }
+      desired.set(String(cam.id), cam);
+    }
+    // Remove cameras no longer wanted (out of view / filtered / off-route).
+    for(const [id,e] of cameraMarkerById){
+      if(!desired.has(id)){ e.marker.remove(); cameraMarkerById.delete(id); cameraMarkerEls.delete(id); }
+    }
+    // Add newly-visible cameras; existing ones are reused untouched (no DOM churn).
+    for(const [id,cam] of desired){
+      if(cameraMarkerById.has(id)) continue;
       const icon=iconFor(cam.type,'speed');
       const label={speed:'📷 Speed camera',red_light:'🔴 Red light camera',average_speed:'📡 Avg speed',bus_lane:'🚌 Bus lane camera'}[cam.type]??cam.type;
       const popupHtml=`<strong>${label}</strong>${cam.road?`<p>📍 ${escHtml(cam.road)}</p>`:''} ${cam.speed_limit?`<p>⚡ ${cam.speed_limit} km/h zone</p>`:''} ${cam.state?`<p>📌 ${cam.state}</p>`:''}<p style="color:#555;font-size:.7rem">Source: ${cam.source.toUpperCase()}</p>`;
       const popup=new maplibregl.Popup({offset:24,maxWidth:'260px'}).setHTML(popupHtml);
-      // Wrap in a ripple container so we can add CSS classes as user approaches
+      // Wrap in a ripple container so we can add CSS classes as the user approaches
       const wrap=document.createElement('div');
       wrap.className='cam-marker-wrap';
       wrap.appendChild(icon.el());
-      cameraMarkerEls.set(String(cam.id),wrap);
-      cameraMarkers.push(new maplibregl.Marker({element:wrap,anchor:'center'}).setLngLat([cam.lng,cam.lat]).setPopup(popup).addTo(map));
+      cameraMarkerEls.set(id,wrap);
+      const marker=new maplibregl.Marker({element:wrap,anchor:'center'}).setLngLat([cam.lng,cam.lat]).setPopup(popup).addTo(map);
+      cameraMarkerById.set(id,{marker,wrap});
     }
   }catch{}
 }
@@ -2079,7 +2093,7 @@ function applySaverMode(){
 setTimeout(applySaverMode, 0); // apply persisted pref after top-level eval (navState is declared later)
 
 /* ── Settings → Icons & emojis: re-skin every emoji surface ── */
-function refreshMarkerIcons(){ try{ clearReportMarkers(); loadReports(); clearMarkers(cameraMarkers); loadCameras(); }catch(_){} }
+function refreshMarkerIcons(){ try{ clearReportMarkers(); loadReports(); clearCameraMarkers(); loadCameras(); }catch(_){} }
 // Apply a change everywhere it shows: markers, planner chips, quick-report, dest pin.
 function applyIconChange(){
   refreshMarkerIcons();
