@@ -2355,6 +2355,10 @@ body.navigating #cw-fab {
   background: rgba(56,189,248,.14); border: 1px solid rgba(56,189,248,.4);
   color: #7dd3fc; font-weight: 800; font-size: .95rem; font-family: inherit;
 }
+/* Light mode: the pale sky-blue text vanished on the light tint — darken it. */
+html.theme-light .acct-btn-primary {
+  color: #0369a1; background: rgba(2,132,199,.12); border-color: rgba(2,132,199,.42);
+}
 .acct-signed { display: flex; align-items: center; gap: 10px;
   background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1);
   border-radius: 12px; padding: 11px 13px; }
