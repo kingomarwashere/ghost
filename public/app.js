@@ -3828,8 +3828,50 @@ function startNav(){
   dingChime();
 }
 
+// ─── Live trip sharing: friends open a link and watch your position + ETA move
+// on a live map, and see "Arrived" when you make it. The sharer pings the backend
+// every 5s with position/ETA; the viewer page (trip.html) polls it. ────────────
+const tripShare=(()=>{
+  let token=null, timer=null;
+  function snap(){
+    if(!prevPos) return null;
+    const d=(typeof toPlace!=='undefined'&&toPlace)?toPlace:null;
+    const eta=Math.round(remainingSec||0);
+    let rem=null;
+    if(routeData&&routeData.summary&&routeData.summary.time>0) rem=Math.round(routeData.summary.length*(eta/routeData.summary.time));
+    return { dest_lat:d?+d.lat:null, dest_lng:d?+d.lng:null, dest_name:d?.name||null,
+             lat:prevPos.lat, lng:prevPos.lng, bearing:prevPos.hdg??null, eta_s:eta, remaining_m:rem };
+  }
+  async function ping(){ if(!token) return; const s=snap(); if(!s) return;
+    try{ await fetch(`/api/trip/${token}/ping`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(s),signal:AbortSignal.timeout(8000)}); }catch(_){} }
+  async function start(){
+    const s=snap(); if(!s){ showToast('Start driving to share your trip'); return; }
+    try{
+      const j=await fetch('/api/trip',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(s),signal:AbortSignal.timeout(8000)}).then(r=>r.json());
+      if(!j.token) throw 0;
+      token=j.token;
+      if(timer) clearInterval(timer); timer=setInterval(ping,5000);
+      $$('nav-share-btn')?.classList.add('sharing');
+      const data={title:'My live trip · Ghost',text:`Follow my drive${s.dest_name?' to '+s.dest_name:''} live`,url:j.url};
+      if(navigator.share){ try{ await navigator.share(data); }catch(_){} }
+      else if(navigator.clipboard){ await navigator.clipboard.writeText(j.url); showToast('🔗 Live trip link copied'); }
+      else prompt('Share this live link:',j.url);
+      showToast('📍 Sharing your live trip');
+    }catch(_){ showToast('Couldn’t start trip sharing'); }
+  }
+  async function end(status){
+    if(timer){ clearInterval(timer); timer=null; }
+    const t=token; token=null; $$('nav-share-btn')?.classList.remove('sharing');
+    if(!t) return;
+    try{ await fetch(`/api/trip/${t}/end`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:status||'ended'}),signal:AbortSignal.timeout(8000)}); }catch(_){}
+  }
+  return { start, end, active:()=>!!token };
+})();
+$$('nav-share-btn')?.addEventListener('click',()=>{ if(tripShare.active()){ tripShare.end('ended'); showToast('Live trip sharing off'); } else { tripShare.start(); } });
+
 function endNav(){
   navState='idle';
+  tripShare.end('ended'); // stop sharing when the trip is cancelled/ended
   notifyNativeDrive(false);
   if(watchId!=null){navigator.geolocation.clearWatch(watchId);watchId=null;}
   stopGpsWatchdog(); setGpsLost(false); stopDeadReckon();
@@ -5794,6 +5836,7 @@ function arrivalRoast(m){ // m = minutes early
 function triggerArrival(){
   if(arrivedFlag)return; arrivedFlag=true;
   window.Race?.onArrive(); // race: mark me finished (winner detection)
+  tripShare.end('arrived'); // tell anyone watching the live link you made it
   speak('You have arrived at your destination.',2);
   dingChime(); setTimeout(dingChime,600); setTimeout(dingChime,1200);
   if(prefs.haptic&&navigator.vibrate)navigator.vibrate([300,100,300,100,300]);

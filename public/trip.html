@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="theme-color" content="#0b0b09" />
+<title>Live trip · Ghost</title>
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+<style>
+  :root { --accent:#ff0099; --bg:#0b0b09; --card:#12100d; --text:#f0ede6; --muted:#9c948a; --line:#ffffff1f; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; }
+  #map { position:absolute; inset:0; }
+  .maplibregl-ctrl-attrib { font-size:9px; }
+  #top { position:fixed; top:0; left:0; right:0; z-index:5; display:flex; justify-content:center; padding:calc(env(safe-area-inset-top,0) + 10px) 12px 0; pointer-events:none; }
+  #badge { background:rgba(10,10,10,.82); backdrop-filter:blur(10px); border:1px solid var(--line); border-radius:999px; padding:7px 14px; font-weight:800; font-size:13px; display:flex; align-items:center; gap:7px; }
+  #badge .dot { width:8px; height:8px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 0 var(--accent); animation:pulse 1.8s infinite; }
+  @keyframes pulse { 0%{box-shadow:0 0 0 0 #ff009988} 70%{box-shadow:0 0 0 9px #ff009900} 100%{box-shadow:0 0 0 0 #ff009900} }
+  #card { position:fixed; left:12px; right:12px; bottom:calc(env(safe-area-inset-bottom,0) + 12px); z-index:5;
+    background:var(--card); border:1px solid var(--line); border-radius:20px; padding:16px 18px; box-shadow:0 12px 40px rgba(0,0,0,.55); }
+  #who { font-size:15px; font-weight:800; }
+  #sub { color:var(--muted); font-size:13px; margin-top:2px; }
+  .eta-row { display:flex; gap:20px; margin-top:12px; align-items:baseline; }
+  .eta-big { font-size:30px; font-weight:900; line-height:1; font-variant-numeric:tabular-nums; }
+  .eta-lab { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.06em; }
+  .dist { color:var(--muted); font-size:15px; font-variant-numeric:tabular-nums; }
+  #status { margin-top:10px; font-size:13px; color:var(--muted); }
+  #status.stale { color:#ffb020; }
+  #status.arrived { color:#34d399; font-weight:800; }
+  #gate { position:fixed; inset:0; z-index:10; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; background:var(--bg); padding:24px; text-align:center; }
+  #gate h1 { font-size:20px; margin:0; }
+  #gate p { color:var(--muted); margin:0; max-width:300px; }
+  #gate .ghost { font-size:46px; }
+  #gate a { margin-top:14px; color:#000; background:var(--accent); font-weight:800; text-decoration:none; padding:11px 20px; border-radius:12px; }
+  .hidden { display:none !important; }
+  .foot { position:fixed; bottom:4px; left:0; right:0; text-align:center; font-size:10px; color:var(--muted); z-index:5; pointer-events:none; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="top"><div id="badge"><span class="dot"></span><span id="badge-text">LIVE</span></div></div>
+
+<div id="card" class="hidden">
+  <div id="who">Someone's on their way</div>
+  <div id="sub"></div>
+  <div class="eta-row">
+    <div><div id="eta" class="eta-big">—</div><div class="eta-lab">arriving in</div></div>
+    <div id="dist" class="dist"></div>
+  </div>
+  <div id="status"></div>
+</div>
+
+<div id="gate">
+  <div class="ghost">👻</div>
+  <h1 id="gate-title">Loading trip…</h1>
+  <p id="gate-msg">Fetching the live location.</p>
+  <a id="gate-cta" class="hidden" href="https://ghost.theradicalparty.com">Open Ghost</a>
+</div>
+
+<div class="foot">Powered by 👻 Ghost · theradicalparty.com</div>
+
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+(function(){
+  const token = new URLSearchParams(location.search).get('t');
+  const $ = (id) => document.getElementById(id);
+  function gate(title, msg, cta){
+    $('gate-title').textContent = title; $('gate-msg').textContent = msg;
+    $('gate-cta').classList.toggle('hidden', !cta); $('gate').classList.remove('hidden');
+  }
+  if(!token){ gate("Invalid link", "This trip link is missing its code.", true); return; }
+
+  let map, me, dest, started=false, ended=false;
+  function fmtTime(s){ if(s==null) return '—'; const m=Math.round(s/60); if(m<1) return 'Arriving'; if(m<60) return m+' min'; return Math.floor(m/60)+'h '+(m%60)+'m'; }
+  function fmtDist(m){ if(m==null) return ''; return m>=1000 ? (m/1000).toFixed(m<10000?1:0)+' km left' : Math.round(m/50)*50+' m left'; }
+
+  function arrowEl(){
+    const d=document.createElement('div');
+    d.innerHTML='<svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="17" r="15" fill="#ff0099" fill-opacity="0.22"/><path d="M17 5 L25 27 L17 22 L9 27 Z" fill="#ff0099" stroke="#fff" stroke-width="1.3" stroke-linejoin="round"/></svg>';
+    d.style.willChange='transform';
+    return d;
+  }
+  function destEl(){
+    const d=document.createElement('div');
+    d.innerHTML='<svg width="30" height="38" viewBox="0 0 30 38"><path d="M15 1C7.3 1 1 7.1 1 14.6 1 24 15 37 15 37s14-13 14-22.4C29 7.1 22.7 1 15 1z" fill="#12100d" stroke="#ff33aa" stroke-width="2"/><circle cx="15" cy="14.5" r="5" fill="#ff33aa"/></svg>';
+    return d;
+  }
+
+  function ensureMap(lng, lat){
+    if(map) return;
+    map = new maplibregl.Map({
+      container:'map',
+      style:'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
+      center:[lng, lat], zoom:14, attributionControl:true,
+    });
+    me = new maplibregl.Marker({element:arrowEl(), anchor:'center'}).setLngLat([lng,lat]).addTo(map);
+  }
+
+  let lastShown=0;
+  async function tick(){
+    let r;
+    try { r = await fetch('/api/trip/'+encodeURIComponent(token), {cache:'no-store'}); }
+    catch(_) { setTimeout(tick, 4000); return; }
+    if(r.status===404){
+      if(!started){ gate("Trip not found", "This link has expired or the drive hasn't started.", true); return; }
+      // Was live, now gone → treat as ended.
+      $('status').textContent='Trip ended.'; $('status').className='';
+      return;
+    }
+    if(!r.ok){ setTimeout(tick, 4000); return; }
+    const t = await r.json();
+    if(t.lat==null || t.lng==null){ setTimeout(tick, 3000); return; }
+
+    started = true;
+    $('gate').classList.add('hidden');
+    $('card').classList.remove('hidden');
+    ensureMap(t.lng, t.lat);
+
+    // Move the driver marker + keep them in view.
+    me.setLngLat([t.lng, t.lat]);
+    const a = me.getElement().firstChild; if(a && t.bearing!=null) a.style.transform='rotate('+t.bearing+'deg)';
+    // Destination marker (once).
+    if(t.dest && t.dest.lat!=null && !dest){ dest = new maplibregl.Marker({element:destEl(), anchor:'bottom'}).setLngLat([t.dest.lng, t.dest.lat]).addTo(map); }
+    if(Date.now()-lastShown > 1500){ lastShown=Date.now(); map.easeTo({center:[t.lng,t.lat], duration:1200}); }
+
+    // Card.
+    $('who').textContent = (t.name ? t.name : 'Your friend') + ' is on the way';
+    $('sub').textContent = t.dest && t.dest.name ? ('to ' + t.dest.name) : '';
+    $('eta').textContent = fmtTime(t.eta_s);
+    $('dist').textContent = fmtDist(t.remaining_m);
+
+    const st = $('status');
+    if(t.status==='arrived'){ st.textContent='🎉 Arrived!'; st.className='arrived'; $('eta').textContent='Here'; $('badge-text').textContent='ARRIVED'; return; }
+    if(t.status==='ended'){ st.textContent='Trip ended.'; st.className=''; return; }
+    if(t.stale){ st.textContent='Signal lost — reconnecting…'; st.className='stale'; }
+    else { st.textContent='Updated just now'; st.className=''; }
+    setTimeout(tick, 4000);
+  }
+  tick();
+})();
+</script>
+</body>
+</html>
