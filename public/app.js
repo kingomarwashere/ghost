@@ -3183,6 +3183,7 @@ async function calcRoute(fromLat,fromLng,toLat,toLng){
     showRouteLoading(false);
     applySelectedRoute();
     if(allRoutes.length>1) rankRoutesByTraffic();  // auto-pick the fastest route in live traffic
+    scoreRoutesByCameras();  // "avoid the heat": count cameras on each route
     fetchSchoolZones();
     fetchRouteSpeedLimits();
   }catch(e){ if(myReq!==_routeReq) return; routeFail(e?.name==='TimeoutError'?'Routing timed out — try again.':'Routing error — check your connection.'); }
@@ -3254,6 +3255,7 @@ function applySelectedRoute(){
 
   renderDirections();
   renderRouteChips();
+  updateCameraAvoidNote(); // "avoid the heat" nudge if a lower-camera route exists
   renderSpeedProfile();
   fetchRouteHazards(); // cameras + police on the route → pins + count on the strip
   loadDestPhoto(routePoints[routePoints.length-1]); // street/aerial photo of the destination
@@ -3315,6 +3317,56 @@ function closeStreetView(){ $$('mly-viewer')?.classList.add('hidden'); const c=$
 $$('mly-close')?.addEventListener('click',closeStreetView);
 $$('dest-photo')?.addEventListener('click',openStreetView);
 
+// ── "Avoid the heat" — the thing Google/Waze won't do ───────────────────────
+// Score each candidate route by how many fixed enforcement cameras it passes, so
+// the driver can trade a couple of minutes for a camera-free run. Entirely client
+// side: we already fetch alternates; here we just count cameras near each one.
+const CAM_NEAR_ROUTE_M = 70;
+async function scoreRoutesByCameras(){
+  const routes=allRoutes; if(!routes.length) return;
+  const myReq=_routeReq;
+  const polys=routes.map(t=>{ try{ return decodePolyline6(t.legs[0].shape); }catch(_){ return []; } });
+  // Bounding box over every candidate route.
+  let swlat=90,swlng=180,nelat=-90,nelng=-180;
+  polys.forEach(p=>p.forEach(pt=>{ const la=pt[0],ln=pt[1]; if(la<swlat)swlat=la; if(la>nelat)nelat=la; if(ln<swlng)swlng=ln; if(ln>nelng)nelng=ln; }));
+  if(swlat>nelat) return;
+  let cams;
+  try{
+    const q=new URLSearchParams({swlat:swlat-0.01,swlng:swlng-0.01,nelat:nelat+0.01,nelng:nelng+0.01});
+    cams=await fetch(`/api/cameras?${q}`,{signal:AbortSignal.timeout(8000)}).then(r=>r.json());
+  }catch(_){ return; }
+  if(myReq!==_routeReq || allRoutes!==routes || !Array.isArray(cams)) return;
+  routes.forEach((t,i)=>{
+    const pts=polys[i];
+    if(!pts.length){ t._camCount=0; return; }
+    let cnt=0;
+    for(const cam of cams){
+      for(let j=0;j<pts.length;j++){ if(haversine(cam.lat,cam.lng,pts[j][0],pts[j][1])<CAM_NEAR_ROUTE_M){ cnt++; break; } }
+    }
+    t._camCount=cnt;
+  });
+  renderRouteChips();
+  updateCameraAvoidNote();
+}
+
+// If the selected route has cameras and a near-as-quick alternate has fewer, nudge.
+function updateCameraAvoidNote(){
+  const note=$$('preview-camera-note'); if(!note || !allRoutes.length) return;
+  const sel=allRoutes[selectedRouteIdx]; if(!sel || sel._camCount==null){ return; }
+  const adj=t=>t.summary.time+(t._ttDelay||0);
+  let best=null;
+  allRoutes.forEach(t=>{ if(t._camCount==null) return; if(t._camCount < (sel._camCount) && (best===null || t._camCount<best._camCount || (t._camCount===best._camCount && adj(t)<adj(best)))) best=t; });
+  if(best){
+    const extra=Math.max(0,Math.round((adj(best)-adj(sel))/60));
+    const saved=sel._camCount-best._camCount;
+    note.innerHTML=`📷 <b>${saved} fewer camera${saved>1?'s':''}</b> via another route${extra>0?` · +${extra} min`:''} <span class="avoid-go">Use it →</span>`;
+    note.classList.remove('hidden');
+    note.onclick=()=>{ selectedRouteIdx=allRoutes.indexOf(best); applySelectedRoute(); note.classList.add('hidden'); };
+  } else {
+    note.classList.add('hidden');
+  }
+}
+
 function renderRouteChips(){
   const chipsEl=$$('route-chips');
   if(allRoutes.length<=1){chipsEl.classList.add('hidden');return;}
@@ -3327,13 +3379,19 @@ function renderRouteChips(){
   const minTime=Math.min(...times);
   const minDist=Math.min(...dists);
 
+  const camCounts=allRoutes.map(t=>t._camCount==null?Infinity:t._camCount);
+  const minCams=Math.min(...camCounts);
+  const camsKnown=camCounts.some(c=>c!==Infinity);
   chipsEl.innerHTML=allRoutes.map((trip,i)=>{
+    const cams=trip._camCount;
     let label='Alt';
     if(adj(trip)===minTime) label='Fastest';
+    else if(camsKnown && cams===minCams && minCams<(allRoutes[0]._camCount??minCams)) label='Fewest cams';
     else if(trip.summary.length===minDist) label='Shortest';
     const delay=trip._ttDelay||0;
     const badge=delay>60?` <span style="color:#f59e0b">+${Math.round(delay/60)}m</span>`:'';
-    const sub=`${fmtDist(trip.summary.length*1000)} · ${fmtTime(adj(trip))}${badge}`;
+    const camStr=cams!=null?` · <span class="chip-cam${cams===0?' zero':''}">📷 ${cams}</span>`:'';
+    const sub=`${fmtDist(trip.summary.length*1000)} · ${fmtTime(adj(trip))}${badge}${camStr}`;
     return `<button class="route-chip${i===selectedRouteIdx?' selected':''}" data-idx="${i}">${label}<br><small>${sub}</small></button>`;
   }).join('');
 

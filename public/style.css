@@ -1284,6 +1284,12 @@ body.navigating #compass-widget { top: calc(env(safe-area-inset-top, 0px) + 250p
   background: rgba(255,0,153,.22); border-color: var(--accent); color: var(--text);
 }
 
+/* ── Route camera counts + "avoid the heat" nudge ─── */
+.chip-cam { color: #fbbf24; font-weight: 700; }
+.chip-cam.zero { color: #34d399; }
+#preview-camera-note { font-size: .74rem; color: #fbbf24; margin-top: 4px; }
+#preview-camera-note:not(.hidden) { cursor: pointer; }
+#preview-camera-note .avoid-go { color: var(--accent, #ff0099); font-weight: 800; margin-left: 4px; }
 /* ── Preview avoidance note ──────────────────────── */
 #preview-avoidance-note {
   font-size: .72rem; color: #f59e0b; margin-top: 4px;
