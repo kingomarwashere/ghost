@@ -33,7 +33,7 @@ function $$(id){return document.getElementById(id);}
    SETTINGS — persisted to localStorage
 ═══════════════════════════════════════════════ */
 const PREF_KEY = 'radar_prefs';
-const DEFAULT_PREFS = { voice:true, cameraAlerts:true, policeAlerts:true, haptic:true, unit:'kmh', mapStyle:'midnight', lighting:'auto', styleOverride:false, avoidTolls:true, accelTimer:false, accelRange:'0-100', saver:false, icons:{}, fuelType:'U91' };
+const DEFAULT_PREFS = { voice:true, cameraAlerts:true, policeAlerts:true, haptic:true, unit:'kmh', mapStyle:'midnight', lighting:'auto', styleOverride:false, avoidTolls:true, accelTimer:false, accelRange:'0-100', saver:false, icons:{}, fuelType:'U91', gameHud:true };
 const prefs = { ...DEFAULT_PREFS, ...JSON.parse(localStorage.getItem(PREF_KEY) ?? '{}') };
 const savePrefs = () => localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
 
@@ -2069,7 +2069,7 @@ $$('idle-settings-btn').addEventListener('click', ()=>stylePanel.classList.remov
 
 document.querySelectorAll('.style-btn').forEach(btn=>{ btn.addEventListener('click',()=>{ setTile(btn.dataset.style);stylePanel.classList.add('hidden'); }); });
 
-const toggleMap = { 's-voice':'voice','s-camera':'cameraAlerts','s-police':'policeAlerts','s-haptic':'haptic','s-tolls':'avoidTolls','s-saver':'saver' };
+const toggleMap = { 's-voice':'voice','s-camera':'cameraAlerts','s-police':'policeAlerts','s-haptic':'haptic','s-tolls':'avoidTolls','s-saver':'saver','s-game':'gameHud' };
 Object.entries(toggleMap).forEach(([id,key])=>{
   const el=document.getElementById(id); if(!el)return;
   el.checked=prefs[key]??(key==='saver'?false:true);
@@ -2078,8 +2078,12 @@ Object.entries(toggleMap).forEach(([id,key])=>{
     if(key==='avoidTolls') routeOpts.avoidTolls=el.checked;
     if(key==='voice'){ window._syncVoiceBtn&&window._syncVoiceBtn(); if(el.checked) unlockVoice(); }
     if(key==='saver'){ applySaverMode(); showToast(el.checked?'🔋 Battery saver on':'Battery saver off'); }
+    if(key==='gameHud'){ applyGameHud(); showToast(el.checked?'🎮 Wanted-level game on':'🧘 Calm mode — game off'); }
   });
 });
+// Calm Drive Mode: optionally silence the wanted-level game HUD for pure nav.
+function applyGameHud(){ document.body.classList.toggle('no-game', !(prefs.gameHud??true)); }
+applyGameHud();
 // Battery / data saver: flatten to 2D, dim the map, cut animations + polling.
 function applySaverMode(){
   const on=!!prefs.saver;
@@ -4569,6 +4573,7 @@ function showEvaded(){
 
 // Main GTA update — star calc always runs; score/popups nav-only
 function updateGta(speedMs, limitKmh, lat, lng){
+  if(!(prefs.gameHud??true)) return; // Calm mode — no wanted-level game
   if(gta.busted) return;
   // Don't award wanted stars during the GPS settling window at trip start — early
   // coarse fixes can momentarily read as huge speed and would flash instant stars.

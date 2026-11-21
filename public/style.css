@@ -927,6 +927,12 @@ body.navigating #nav-speed-float { display: flex; }
   background: none; border: none; color: var(--muted); cursor: pointer; font-size: .9rem;
 }
 #install-toast span { flex: 1; }
+/* Calm Drive Mode: never nag to install while routing, previewing or driving. */
+body.navigating #install-toast,
+body.previewing #install-toast,
+body.searching #install-toast { display: none !important; }
+/* Calm Drive Mode: hide the wanted-level game HUD when the game is off. */
+body.no-game #gta-hud { display: none !important; }
 
 /* ── Report FAB — amber "report/caution" CTA ────── */
 #report-btn {
