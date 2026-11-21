@@ -934,6 +934,45 @@ body.searching #install-toast { display: none !important; }
 /* Calm Drive Mode: hide the wanted-level game HUD when the game is off. */
 body.no-game #gta-hud { display: none !important; }
 
+/* ── Pulled-over safety net ──────────────────────── */
+.more-item.po-dial .mi-lbl { color: #ff6b6b; }
+#pulled-over {
+  position: fixed; inset: 0; z-index: 5000;
+  background: rgba(4,6,8,.86); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  display: flex; align-items: flex-end; justify-content: center;
+}
+#pulled-over.hidden { display: none; }
+#po-sheet {
+  width: 100%; max-width: 480px; max-height: 92vh; overflow-y: auto;
+  background: linear-gradient(180deg, var(--s1, #151015), var(--s0, #0b0b09));
+  border: 1px solid var(--line-2, #ffffff1f); border-radius: 22px 22px 0 0;
+  padding: 18px 18px calc(22px + env(safe-area-inset-bottom)); box-shadow: 0 -12px 50px rgba(0,0,0,.6);
+}
+#po-head { display: flex; align-items: center; justify-content: space-between; font-size: 19px; font-weight: 900; color: var(--text, #f0ede6); }
+#po-close { background: none; border: none; color: var(--muted, #9c948a); font-size: 20px; cursor: pointer; padding: 4px 8px; }
+#po-status { color: var(--muted, #9c948a); font-size: 13.5px; line-height: 1.45; margin: 8px 2px 14px; }
+#po-actions { display: flex; flex-direction: column; gap: 10px; }
+.po-big {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 56px; border-radius: 15px; font-size: 16px; font-weight: 800; cursor: pointer;
+  border: 1.5px solid var(--line-2, #ffffff26); background: var(--s2, #1b1620); color: var(--text, #f0ede6);
+}
+#po-record .po-dot { width: 13px; height: 13px; border-radius: 50%; background: #ff3b3b; flex-shrink: 0; }
+#po-record.recording { border-color: #ff3b3b; background: rgba(255,59,59,.14); color: #ff6b6b; }
+#po-record.recording .po-dot { animation: poPulse 1s infinite; }
+@keyframes poPulse { 0%,100%{opacity:1} 50%{opacity:.25} }
+.po-share-btn { border-color: rgba(255,0,153,.5); background: rgba(255,0,153,.14); color: var(--accent, #ff0099); }
+.po-share-btn.sharing { background: var(--accent, #ff0099); color: #000; border-color: var(--accent, #ff0099); }
+#po-save { display: block; text-align: center; margin-top: 10px; padding: 11px; border-radius: 12px; background: rgba(255,255,255,.07); color: var(--text, #f0ede6); font-weight: 700; text-decoration: none; }
+#po-save.hidden { display: none; }
+#po-rights { margin-top: 16px; background: rgba(255,255,255,.04); border: 1px solid var(--line-2, #ffffff14); border-radius: 15px; padding: 14px 16px; }
+#po-rights h4 { margin: 0 0 8px; font-size: 14.5px; color: var(--text, #f0ede6); }
+#po-rights h4 small { color: var(--muted, #9c948a); font-weight: 500; }
+#po-rights ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 7px; }
+#po-rights li { color: #d8d2ca; font-size: 13.5px; line-height: 1.45; }
+#po-rights li b { color: var(--text, #f0ede6); }
+.po-disclaimer { color: var(--muted, #9c948a); font-size: 11.5px; margin: 11px 0 0; }
+
 /* ── Report FAB — amber "report/caution" CTA ────── */
 #report-btn {
   position: fixed; z-index: 1010;

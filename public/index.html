@@ -589,12 +589,42 @@
 <div id="more-dial">
   <div id="more-actions">
     <button class="more-item" data-act="record"><span class="mi-lbl">Record drive</span><span class="mi-ico">⏺</span></button>
+    <button class="more-item po-dial" data-act="pulledover"><span class="mi-lbl">Pulled over</span><span class="mi-ico">🛡️</span></button>
     <button class="more-item" data-act="copwatch"><span class="mi-lbl">Cop Watch</span><span class="mi-ico">🎬</span></button>
     <button class="more-item" data-act="park"><span class="mi-lbl">Park here</span><span class="mi-ico">🅿️</span></button>
   </div>
   <button id="more-fab" aria-label="More actions" aria-expanded="false">
     <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
   </button>
+</div>
+
+<!-- ── Pulled-over safety net ─────────────────────── -->
+<button id="pulled-over-open" class="hidden" aria-hidden="true"></button>
+<div id="pulled-over" class="hidden">
+  <div id="po-sheet">
+    <div id="po-head">
+      <span>🛡️ Pulled over</span>
+      <button id="po-close" aria-label="Close">✕</button>
+    </div>
+    <div id="po-status">Stay calm and polite. Record, and share your location with someone you trust.</div>
+    <div id="po-actions">
+      <button id="po-record" class="po-big"><span class="po-dot"></span><span id="po-record-lbl">Record video + audio</span></button>
+      <button id="po-share" class="po-big po-share-btn">📍 Share my live location</button>
+    </div>
+    <a id="po-save" class="hidden" download="ghost-incident.webm">⬇ Save the recording</a>
+    <div id="po-rights">
+      <h4>Your rights in a stop <small>(NSW — general info, not legal advice)</small></h4>
+      <ul>
+        <li><b>Driving?</b> You must give your <b>name &amp; address</b> and show your <b>licence</b> when asked.</li>
+        <li>Beyond that you can say: <b>“I’m exercising my right to silence.”</b> You don’t have to answer other questions.</li>
+        <li>Ask: <b>“Am I being detained, or am I free to go?”</b></li>
+        <li>You can <b>film police in public</b> — stay back and don’t obstruct them.</li>
+        <li>Stay calm, keep your hands visible, don’t resist — contest it later, not roadside.</li>
+        <li>They need a <b>reason</b> to search you or the car. You can say <b>“I don’t consent to a search,”</b> but don’t physically resist.</li>
+      </ul>
+      <p class="po-disclaimer">Rules vary by state &amp; situation. This is general information, not legal advice.</p>
+    </div>
+  </div>
 </div>
 
 <!-- ── First-run intro + map legend ───────────────── -->

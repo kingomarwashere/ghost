@@ -6642,10 +6642,87 @@ $$('score-modal').addEventListener('click',e=>{ if(e.target===$$('score-modal'))
   const recBtn=$$('rec-fab');
   if(recBtn && recBtn.classList.contains('rec-unsupported'))
     dial.querySelector('.more-item[data-act="record"]')?.remove();
-  const ACT={ record:'rec-fab', copwatch:'cw-fab', park:'park-fab' };
+  const ACT={ record:'rec-fab', pulledover:'pulled-over-open', copwatch:'cw-fab', park:'park-fab' };
   dial.querySelectorAll('.more-item').forEach(btn=>{
     btn.addEventListener('click',()=>{ setOpen(false); $$(ACT[btn.dataset.act])?.click(); });
   });
+})();
+
+// ─── Pulled-over safety net ──────────────────────────────────────────────────
+// One screen to protect yourself at a police stop: record video+audio to your
+// device, live-share your location with someone you trust (reusing the trip-share
+// backend), and read your rights. Recording/sharing keep running even if the sheet
+// is closed — you stop them deliberately.
+(function(){
+  const overlay=$$('pulled-over'); if(!overlay) return;
+  const openBtn=$$('pulled-over-open'), closeBtn=$$('po-close');
+  const recBtn=$$('po-record'), recLbl=$$('po-record-lbl'), shareBtn=$$('po-share'), saveLink=$$('po-save'), statusEl=$$('po-status');
+  let stream=null, recorder=null, chunks=[], recTimer=null, recStart=0, shareToken=null, pingTimer=null;
+
+  openBtn?.addEventListener('click',()=>{ overlay.classList.remove('hidden'); if(prefs.haptic&&navigator.vibrate) navigator.vibrate(30); });
+  closeBtn?.addEventListener('click',()=>overlay.classList.add('hidden'));
+
+  const killStream=()=>{ if(stream) stream.getTracks().forEach(t=>t.stop()); stream=null; };
+  async function startRec(){
+    // Prefer the rear camera but don't HARD-require it (phones without one, or a
+    // locked-down WebView, would otherwise fail outright); degrade to any camera,
+    // then audio-only, then give up with a clear message.
+    try{ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:true}); }
+    catch(_){ try{ stream=await navigator.mediaDevices.getUserMedia({video:true,audio:true}); }
+      catch(_2){ try{ stream=await navigator.mediaDevices.getUserMedia({audio:true}); statusEl.textContent='Camera unavailable — recording audio only.'; }
+        catch(e){ showToast('Couldn’t access camera/mic — check permissions'); return; } } }
+    const hasVideo=stream.getVideoTracks().length>0;
+    chunks=[];
+    const candidates=hasVideo?['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm','video/mp4']:['audio/webm','audio/mp4'];
+    let opts; for(const m of candidates){ if(!MediaRecorder.isTypeSupported||MediaRecorder.isTypeSupported(m)){ opts={mimeType:m}; break; } }
+    try{ recorder=new MediaRecorder(stream,opts); }
+    catch(_){ try{ recorder=new MediaRecorder(stream); }catch(e){ showToast('Recording isn’t supported here'); killStream(); return; } }
+    recorder.ondataavailable=e=>{ if(e.data&&e.data.size) chunks.push(e.data); };
+    recorder.onstop=()=>{
+      if(!chunks.length) return;
+      const blob=new Blob(chunks,{type:chunks[0].type||(hasVideo?'video/webm':'audio/webm')});
+      saveLink.href=URL.createObjectURL(blob);
+      saveLink.download=hasVideo?'ghost-incident.webm':'ghost-incident-audio.webm';
+      saveLink.classList.remove('hidden');
+      try{ saveLink.click(); }catch(_){}
+    };
+    try{ recorder.start(1000); } // 1s chunks so a crash keeps most of the clip
+    catch(e){ showToast('Couldn’t start recording'); killStream(); recorder=null; return; }
+    recStart=Date.now(); recBtn.classList.add('recording');
+    recTimer=setInterval(()=>{ const s=Math.floor((Date.now()-recStart)/1000); recLbl.textContent=`Recording ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')} — tap to stop`; },500);
+    recLbl.textContent='Recording… tap to stop';
+  }
+  function stopRec(){
+    if(recorder&&recorder.state!=='inactive') recorder.stop();
+    killStream(); recorder=null; clearInterval(recTimer); recTimer=null;
+    recBtn.classList.remove('recording'); recLbl.textContent='Record video + audio';
+  }
+  recBtn?.addEventListener('click',()=>{ (recorder&&recorder.state==='recording')?stopRec():startRec(); });
+
+  const pos=()=>new Promise(res=>navigator.geolocation.getCurrentPosition(
+    p=>res({lat:p.coords.latitude,lng:p.coords.longitude,bearing:p.coords.heading}),
+    ()=>res(null), {enableHighAccuracy:true,timeout:8000,maximumAge:3000}));
+  async function shareLoc(){
+    const p=await pos(); if(!p){ showToast('Couldn’t get your location'); return; }
+    try{
+      const j=await fetch('/api/trip',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lat:p.lat,lng:p.lng,bearing:p.bearing,name:(prefs.nickname||'Me'),dest_name:'Pulled over'}),signal:AbortSignal.timeout(8000)}).then(r=>r.json());
+      if(!j.token) throw 0;
+      shareToken=j.token;
+      pingTimer=setInterval(async()=>{ const q=await pos(); if(q&&shareToken){ try{ await fetch(`/api/trip/${shareToken}/ping`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lat:q.lat,lng:q.lng,bearing:q.bearing})}); }catch(_){} } },8000);
+      shareBtn.classList.add('sharing'); shareBtn.textContent='📍 Sharing live — tap to stop';
+      const data={title:'I’ve been pulled over',text:'I’ve been pulled over — here’s my live location:',url:j.url};
+      if(navigator.share){ try{ await navigator.share(data); }catch(_){} }
+      else if(navigator.clipboard){ await navigator.clipboard.writeText(j.url); showToast('🔗 Live-location link copied — send it to someone'); }
+      else prompt('Send this live-location link:',j.url);
+    }catch(_){ showToast('Couldn’t start location sharing'); }
+  }
+  function stopShare(){
+    if(pingTimer){ clearInterval(pingTimer); pingTimer=null; }
+    const t=shareToken; shareToken=null;
+    shareBtn.classList.remove('sharing'); shareBtn.textContent='📍 Share my live location';
+    if(t) fetch(`/api/trip/${t}/end`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:'ended'})}).catch(()=>{});
+  }
+  shareBtn?.addEventListener('click',()=>{ shareToken?stopShare():shareLoc(); });
 })();
 
 /* ── Map-style "Fun styles" collapse ─────────────── */
