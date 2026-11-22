@@ -436,6 +436,12 @@ map.on('style.load', () => {
   // setupMapLayers re-creates the heatmap layer with visibility:'none' on every
   // style swap — re-apply the on-by-default state so it survives style changes.
   if(heatmapVisible && map.getLayer('heatmap-layer')) map.setLayoutProperty('heatmap-layer','visibility','visible');
+  // setupMapLayers also re-created the report cluster layers empty/hidden — restore
+  // them from the last fetch so an overview-zoom map isn't left bare after a swap.
+  if(map.getSource('reports-cluster-src')){
+    const low=map.getZoom()<CLUSTER_SPLIT_Z && navState!=='navigating';
+    setReportClusterData(lastReports); setReportClusterVisible(low);
+  }
   // Re-draw route after any style swap — covers preview and active nav
   if(routePoints.length) updateRouteGeoJSON();
   if(!_mapReady){
@@ -454,7 +460,13 @@ map.on('style.load', () => {
 });
 
 // Custom layer IDs — never touched by hideNavClutter
-const CUSTOM_LAYERS = new Set(['route-main','route-casing','route-traveled','route-alts','route-traffic','route-warn','heatmap-layer','traffic-flow-layer','3d-buildings','gta-poi']);
+const CUSTOM_LAYERS = new Set(['route-main','route-casing','route-traveled','route-alts','route-traffic','route-warn','heatmap-layer','traffic-flow-layer','3d-buildings','gta-poi','reports-cluster','reports-cluster-count','reports-cluster-point']);
+
+// Below this zoom (and only when NOT navigating) report pins collapse into cluster
+// bubbles — "a cluster — zoom in to split it", as the first-run intro promises.
+// Matches the idle-map pin threshold so the swap is seamless.
+const CLUSTER_SPLIT_Z = 12;
+let _reportClusterClicks = false; // one-time click/hover handler guard
 
 // Route line widths as zoom-interpolated expressions so the ribbon stays a
 // consistent, readable thickness from overview zoom down to the ~18-20 nav zoom
@@ -511,6 +523,42 @@ function setupMapLayers(){
       'heatmap-color':['interpolate',['linear'],['heatmap-density'],0,'rgba(0,0,255,0)',0.3,'rgba(14,165,233,0.28)',1,'rgba(255,0,153,0.55)'],
       'heatmap-radius':24,'heatmap-opacity':0.4,
     }});
+  }
+  // Report clustering — at overview zoom the individual report pins collapse into
+  // count bubbles; zooming past CLUSTER_SPLIT_Z swaps them back for the rich HTML
+  // markers. Separate source (cluster:true) from the HTML markers so each rendering
+  // owns its own zoom band. clusterMaxZoom is one below the split so a tap-to-expand
+  // always lands us in HTML-marker territory.
+  if(!map.getSource('reports-cluster-src')){
+    map.addSource('reports-cluster-src',{type:'geojson',data:emptyFC(),cluster:true,clusterMaxZoom:CLUSTER_SPLIT_Z-1,clusterRadius:48});
+    map.addLayer({id:'reports-cluster',type:'circle',source:'reports-cluster-src',filter:['has','point_count'],
+      layout:{visibility:'none'},paint:{
+        'circle-color':'#e11d48',
+        'circle-radius':['step',['get','point_count'],15, 10,20, 50,26],
+        'circle-stroke-width':2,'circle-stroke-color':'rgba(255,255,255,.3)','circle-opacity':0.9,
+      }});
+    map.addLayer({id:'reports-cluster-count',type:'symbol',source:'reports-cluster-src',filter:['has','point_count'],
+      layout:{visibility:'none','text-field':'{point_count_abbreviated}','text-size':13,'text-allow-overlap':true,'text-ignore-placement':true},
+      paint:{'text-color':'#fff'}});
+    map.addLayer({id:'reports-cluster-point',type:'symbol',source:'reports-cluster-src',filter:['!',['has','point_count']],
+      layout:{visibility:'none','text-size':18,'text-allow-overlap':true,'text-ignore-placement':true,
+        'text-field':['match',['get','type'],
+          'police','🐷','speed_trap','📸','accident','💥','hazard','⚠️','traffic','🚗',
+          'closure','🚧','roadwork','🚧','weather','🌧️','blocked_lane','🚧','📍']}});
+    if(!_reportClusterClicks){
+      _reportClusterClicks=true;
+      map.on('click','reports-cluster',async e=>{
+        const f=map.queryRenderedFeatures(e.point,{layers:['reports-cluster']})[0]; if(!f) return;
+        try{ const z=await map.getSource('reports-cluster-src').getClusterExpansionZoom(f.properties.cluster_id);
+          map.easeTo({center:f.geometry.coordinates,zoom:Math.max(z+1,CLUSTER_SPLIT_Z)}); }catch(_){}
+      });
+      map.on('click','reports-cluster-point',e=>{ const f=e.features[0];
+        map.easeTo({center:f.geometry.coordinates,zoom:CLUSTER_SPLIT_Z+1}); });
+      ['reports-cluster','reports-cluster-point'].forEach(id=>{
+        map.on('mouseenter',id,()=>map.getCanvas().style.cursor='pointer');
+        map.on('mouseleave',id,()=>map.getCanvas().style.cursor='');
+      });
+    }
   }
   // Traffic flow (TomTom, proxied via /api/traffic so the key stays server-side). A
   // raster congestion overlay (green→red), placed below labels so text stays readable.
@@ -603,6 +651,19 @@ function clearMarkers(arr){ arr.forEach(m=>m.remove()); arr.length=0; }
 // so an unchanged report keeps its existing DOM node instead of being rebuilt.
 const reportMarkerById=new Map();
 function clearReportMarkers(){ for(const e of reportMarkerById.values()) e.marker.remove(); reportMarkerById.clear(); }
+// Feed the low-zoom cluster source with the current in-view reports. Honours the
+// police/reports layer toggle (empty when hidden) so clusters and HTML pins agree.
+function setReportClusterData(reports){
+  const src=map.getSource('reports-cluster-src'); if(!src) return;
+  const feats=(visibleLayers.police?reports:[]).map(r=>({type:'Feature',
+    geometry:{type:'Point',coordinates:[r.lng,r.lat]},properties:{type:r.type}}));
+  src.setData({type:'FeatureCollection',features:feats});
+}
+function setReportClusterVisible(v){
+  ['reports-cluster','reports-cluster-count','reports-cluster-point'].forEach(id=>{
+    if(map.getLayer(id)) map.setLayoutProperty(id,'visibility',v?'visible':'none');
+  });
+}
 const REPORT_NAME={police:'Police',speed_trap:'Speed trap',accident:'Crash',hazard:'Hazard',traffic:'Traffic',closure:'Closure',roadwork:'Roadwork',weather:'Weather',blocked_lane:'Blocked lane'};
 // Popup HTML for a report — recomputed each time so the "Xm ago" age and vote
 // counts are always current (not frozen at marker-creation time), and the emoji
@@ -1336,18 +1397,24 @@ function showAtCurrentZoom(type,lat,lng){
 }
 
 async function loadReports(){
-  // Zoom guard keeps the idle map uncluttered, but during nav we ALWAYS want
-  // reports (incl. pigs) loaded regardless of zoom — otherwise a low preview
-  // zoom at trip start leaves the map bare until the user pans.
-  if(map.getZoom()<12 && navState!=='navigating'){clearReportMarkers();return;}
+  // At overview zoom (idle) we no longer blank the map — reports collapse into
+  // cluster bubbles instead (the intro's "zoom in to split it"). During nav we
+  // ALWAYS render individual pins regardless of zoom so a low preview zoom at
+  // trip start doesn't leave the corridor bare.
+  const lowZoom = map.getZoom()<CLUSTER_SPLIT_Z && navState!=='navigating';
   const b=map.getBounds();
   const p=new URLSearchParams({swlat:b.getSouth(),swlng:b.getWest(),nelat:b.getNorth(),nelng:b.getEast()});
   try{
     const data=await fetch(`/api/reports?${p}`).then(r=>r.json());
     lastReports=Array.isArray(data)?data:[];
-    detectNewCops(lastReports); // 🐷 toast when a fresh police report shows up
+    if(!lowZoom) detectNewCops(lastReports); // 🐷 toast when a fresh police report shows up (skip wide pans → no spam)
     // Refresh traffic colouring on the active/previewed route with fresh reports
     if(routePoints.length) updateTrafficOverlay(navState==='navigating'?routePoints.slice(Math.max(0,_lastRouteIdx)):routePoints);
+    // Overview zoom → cluster bubbles + drop the HTML markers; detail zoom → the
+    // reverse. setReportClusterData honours the reports-layer toggle itself.
+    setReportClusterData(data);
+    setReportClusterVisible(lowZoom);
+    if(lowZoom){ clearReportMarkers(); return; }
     // Diff against the currently-rendered markers: reuse unchanged ones and only
     // add / remove / rebuild what actually changed, rather than tearing down and
     // recreating every marker DOM node on each refresh (a churn cost on pans and
