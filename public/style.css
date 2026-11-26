@@ -987,11 +987,11 @@ body.no-game #gta-hud { display: none !important; }
   display: flex; align-items: center; justify-content: center;
 }
 body.navigating #report-btn {
-  bottom: calc(82px + env(safe-area-inset-bottom)); /* right-side, level with speed display bottom */
+  bottom: calc(112px + env(safe-area-inset-bottom)); /* clear the ETA footer (104px tall) */
 }
 #report-btn:hover { transform: scale(1.06); }
 body.previewing #report-btn { display: none; }
-body.navigating #recenter-btn { bottom: calc(152px + env(safe-area-inset-bottom)); } /* above report btn */
+body.navigating #recenter-btn { bottom: calc(178px + env(safe-area-inset-bottom)); } /* above report btn */
 #report-btn:active { transform: scale(.93); }
 
 /* ── Re-center button ─────────────────────────── */
@@ -1407,7 +1407,8 @@ body.navigating #compass-widget { top: calc(env(safe-area-inset-top, 0px) + 250p
   z-index: 2000; background: var(--glass-solid);
   backdrop-filter: blur(var(--glass-blur-2)); -webkit-backdrop-filter: blur(var(--glass-blur-2));
   border: 1px solid var(--line-2); border-radius: var(--r-pill);
-  font-family: var(--font-ui); padding: 11px 20px; font-size: .85rem; font-weight: 600; white-space: nowrap;
+  font-family: var(--font-ui); padding: 11px 20px; font-size: .85rem; font-weight: 600;
+  white-space: normal; text-align: center; max-width: calc(100vw - 150px); /* stay clear of the side FABs */
   animation: slideUp .2s var(--ease-out);
   box-shadow: var(--e3);
   pointer-events: none;
@@ -1415,6 +1416,24 @@ body.navigating #compass-widget { top: calc(env(safe-area-inset-top, 0px) + 250p
 /* During nav, float the toast high (just under the instruction bar) so transient
    messages like "Route updated" don't cover the street-name pill / speedometer. */
 body.navigating #toast { top: calc(178px + env(safe-area-inset-top)); bottom: auto; }
+
+/* ── Bottom-band coordination ──────────────────────────────────────────────
+   #resume-trip, #install-toast and #toast all float just above the search bar
+   and used to pile on top of each other on the idle screen. Stack them, and keep
+   a transient #toast above whatever persistent card is showing. Scoped to idle,
+   since the two cards only ever appear there. Uses :has() (widely supported). */
+body:not(.navigating):not(.previewing):not(.searching):has(#resume-trip:not(.hidden)) #install-toast {
+  bottom: calc(160px + env(safe-area-inset-bottom));
+}
+body:not(.navigating):not(.previewing):not(.searching):has(#resume-trip:not(.hidden)) #toast,
+body:not(.navigating):not(.previewing):not(.searching):has(#install-toast:not(.hidden)) #toast {
+  bottom: calc(160px + env(safe-area-inset-bottom));
+}
+body:not(.navigating):not(.previewing):not(.searching):has(#resume-trip:not(.hidden)):has(#install-toast:not(.hidden)) #toast {
+  bottom: calc(224px + env(safe-area-inset-bottom));
+}
+/* In route preview the chips sheet owns the bottom — lift transient toasts above it. */
+body.previewing #toast { bottom: calc(248px + env(safe-area-inset-bottom)); top: auto; }
 
 /* ── Find My Car ──────────────────────────────── */
 .parked-marker { position: relative; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
@@ -1586,8 +1605,8 @@ body.searching #park-fab, body.cams-open #park-fab { display: none !important; }
 
 /* ── Resume-trip prompt (post-reload) ── */
 #resume-trip {
-  position: fixed; left: 12px; right: 12px; z-index: 1600;
-  bottom: calc(96px + env(safe-area-inset-bottom));
+  position: fixed; left: 12px; right: 84px; z-index: 1600; /* right:84 clears the ⚠ report FAB */
+  bottom: calc(90px + env(safe-area-inset-bottom));
   display: flex; align-items: center; gap: 12px;
   background: rgba(14,16,24,.97); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(34,211,238,.4); border-radius: 16px;
@@ -2085,7 +2104,7 @@ body.navigating #gta-hud {
    speed number), so move Cop Watch to the right column, stacked above recenter. */
 body.navigating #cw-fab {
   left: auto; right: 16px;
-  bottom: calc(222px + env(safe-area-inset-bottom));
+  bottom: calc(238px + env(safe-area-inset-bottom));
 }
 
 /* ── Submission sheet ───────────────────────── */
@@ -2293,7 +2312,7 @@ body.navigating #cw-fab {
 
 /* ── Camera grid panel ──────────────────────── */
 #cam-grid-panel {
-  position: fixed; inset: 0; z-index: 1200;
+  position: fixed; inset: 0; z-index: 2100; /* above the floating bottom cards (toast z2000) it fully covers */
   background: #0a0a14; display: flex; flex-direction: column;
 }
 #cam-grid-header {
@@ -2489,7 +2508,7 @@ body.recording #rec-dot { border-radius: 4px; animation: recPulse 1.2s ease-in-o
 body.recording #rec-time { display: block; }
 body.recording #rec-fab { border-color: rgba(239,68,68,.7); background: rgba(60,10,10,.92); }
 @keyframes recPulse { 0%,100% { opacity: 1 } 50% { opacity: .3 } }
-body.navigating #rec-fab { bottom: calc(292px + env(safe-area-inset-bottom)); }
+body.navigating #rec-fab { bottom: calc(300px + env(safe-area-inset-bottom)); }
 body.previewing #rec-fab, body.searching #rec-fab { display: none; }
 /* Cop Watch FAB is bottom-left in idle — hide it while a route preview / search
    sheet is up so it doesn't overlap the sheet content. */
@@ -2765,7 +2784,12 @@ body.cams-open #nav-speed-float,
 body.cams-open #report-btn,
 body.cams-open #recenter-btn,
 body.cams-open #rec-fab,
-body.cams-open #cw-fab { display: none !important; }
+body.cams-open #cw-fab,
+/* The floating bottom cards outrank the camera-grid panel (z1200); hide them too
+   so they don't bleed over the thumbnails. */
+body.cams-open #install-toast,
+body.cams-open #resume-trip,
+body.cams-open #toast { display: none !important; }
 #route-cams-sheet {
   position: fixed; z-index: 1150; left: 0; right: 0;
   bottom: calc(84px + env(safe-area-inset-bottom)); /* sit above the nav footer */
