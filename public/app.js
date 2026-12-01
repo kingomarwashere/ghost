@@ -5295,13 +5295,13 @@ function updateCompass(){
 // Wire map rotate event (fires on setBearing AND two-finger gesture)
 map.on('rotate', updateCompass);
 
-/* ── TEMP touch/gesture debug readout. Auto-ON inside the native app shell so we
-   can diagnose the "two fingers need three" idle-map report on-device without a URL
-   bar/console; also opt-in on the web via ?gdebug or localStorage.gdebug='1'. It now
-   reports the element UNDER the fingers + the canvas's computed touch-action + which
-   MapLibre handler classes are present — the three things that decide whether two
-   fingers reach the map. Long-press the readout to dismiss. Remove once fixed. */
-if (location.search.includes('gdebug') || localStorage.getItem('gdebug') === '1' || window.__GHOST_NATIVE__) {
+/* ── TEMP touch/gesture debug readout. OPT-IN ONLY via ?gdebug or localStorage.gdebug
+   ='1'. It used to auto-show inside the native app shell to diagnose the "two fingers
+   need three" idle-map report, but that plastered a green readout over the nav UI for
+   every TestFlight tester — so the native auto-on is removed now the fix has shipped.
+   It reports the element UNDER the fingers + the canvas's computed touch-action + which
+   MapLibre handler classes are present. Long-press the readout to dismiss. */
+if (location.search.includes('gdebug') || localStorage.getItem('gdebug') === '1') {
   const d = document.createElement('div');
   d.style.cssText = 'position:fixed;top:64px;left:8px;z-index:999999;background:rgba(0,0,0,.86);color:#2bff88;font:11px/1.32 ui-monospace,monospace;padding:7px 9px;border-radius:7px;white-space:pre;box-shadow:0 2px 10px rgba(0,0,0,.5);max-width:72vw';
   document.body.appendChild(d);

@@ -692,7 +692,10 @@ body.navigating #nav-speed-float { display: flex; }
 }
 #nav-eta-block { flex: 1; text-align: center; }
 #nav-eta { font-family: var(--font-mono); font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.05; font-variant-numeric: tabular-nums; }
-#nav-remaining { font-family: var(--font-mono); font-size: 1.05rem; color: var(--text-dim); margin-top: 3px; font-weight: 500; letter-spacing: -0.01em; }
+/* nowrap so a slightly-wide ETA ("26.2 km · 26 min") never wraps "min" onto a 3rd
+   line — that grew the footer and pushed it under the report FAB / street pill. */
+#nav-remaining { font-family: var(--font-mono); font-size: 1.05rem; color: var(--text-dim); margin-top: 3px; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; }
+#nav-eta { white-space: nowrap; }
 .nav-footer-icon-btn {
   background: var(--s2); border: 1px solid var(--line-2);
   border-radius: var(--r-md); color: #fff; cursor: pointer;
