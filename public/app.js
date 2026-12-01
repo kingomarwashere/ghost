@@ -700,7 +700,10 @@ heatmapBtn.addEventListener('click',async()=>{
 /* ── Live traffic flow (TomTom, proxied) ──────────────────────────────────────
    Colored-road congestion overlay. OFF by default; toggled via the traffic button.
    Bootstrap source — a crowdsourced GPS-speed layer will grow alongside it. */
-let trafficFlowVisible=true;   // live traffic congestion overlay ON by default
+let trafficFlowVisible=false;  // live traffic congestion overlay OFF by default — at
+                               // 0.75 opacity it washed every road bright green and
+                               // buried the premium dark Midnight map. Opt-in via the
+                               // traffic toggle (same call as the heatmap, also off).
 const trafficBtn=$$('traffic-btn');
 trafficBtn?.addEventListener('click',()=>{
   trafficFlowVisible=!trafficFlowVisible;
