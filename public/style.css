@@ -1708,6 +1708,10 @@ body.previewing #idle-bar { display: none; }
   transform: translateZ(0) !important;        /* become the containing block for the pill's fixed pos */
   z-index: 940 !important;
 }
+/* Tone the injected "Part of The Radical Party" pill down so it recedes behind the
+   map instead of competing with content — smaller + semi-transparent, still tappable. */
+#radical-footer-root { opacity: 0.5 !important; }
+#radical-footer-root > * { transform: scale(0.8) !important; transform-origin: top right !important; }
 body.navigating #radical-footer-root,
 body.searching  #radical-footer-root,
 body.previewing #radical-footer-root { display: none !important; }

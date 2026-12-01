@@ -354,10 +354,10 @@ const MID = {
   water:    '#0a1018',
   land:     '#0a0c0f',
   green:    '#0c120e',   // parks — barely-there
-  road:     '#20262f',   // arterial
-  roadMinor:'#161b21',
+  road:     '#2b333f',   // arterial — brightened for legibility on the dark base
+  roadMinor:'#1f2630',
   roadCase: '#0b0e12',
-  motorway: '#2c333d',
+  motorway: '#3b4653',   // motorways read clearest
   motorwayCase: '#3a2130', // faint accent-tinted casing on motorways
   building: '#12161c',
   label:    '#8b93a0',
