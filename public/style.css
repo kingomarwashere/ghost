@@ -244,9 +244,8 @@ body {
 }
 #logo { line-height: 1; padding-right: var(--s-2); display: flex; align-items: center; gap: 5px; flex: 0 0 auto;
   position: relative; }
-/* hairline divider between wordmark and the filter rail */
-#logo::after { content:''; position:absolute; right:0; top:50%; transform:translateY(-50%);
-  width:1px; height:16px; background:var(--line-2); }
+/* (divider removed — the filter rail it separated the wordmark from now lives in the
+   labelled Layers sheet, so the top bar is just the wordmark + the Layers button) */
 #logo-text {
   font-family: var(--font-display);
   font-size: .92rem; font-weight: 700;
@@ -2931,13 +2930,21 @@ html.ghost-native [contenteditable] {
 #intro-next:active { transform: scale(.96); }
 
 /* ── Layers button + sheet ──────────────────────────────────────────────── */
+/* The 9 cryptic inline filter toggles are decluttered out of the top bar — they now
+   live, clearly labelled with descriptions, in the Layers sheet. The buttons stay in
+   the DOM (hidden) because the sheet mirrors + drives them. */
+#filters { display: none !important; }
+
 #layers-btn {
-  flex: 0 0 auto; width: 40px; height: 40px; margin-left: 2px;
-  display: flex; align-items: center; justify-content: center;
+  flex: 0 0 auto; height: 40px; margin-left: auto; /* sits at the right edge */
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 0 15px; /* pill with room for the label */
   background: var(--s2); border: 1px solid var(--line-2); border-radius: var(--r-pill);
-  color: var(--text-dim); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  color: var(--text); font-family: var(--font-ui); font-size: .9rem; font-weight: 600;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
   transition: background var(--t-fast) var(--ease-out), transform var(--t-fast) var(--ease-out);
 }
+#layers-btn svg { color: var(--accent); }
 #layers-btn:active { transform: scale(.9); }
 #layers-sheet { position: fixed; inset: 0; z-index: 2400; display: flex; align-items: flex-end; justify-content: center; }
 #layers-sheet.hidden { display: none; }
