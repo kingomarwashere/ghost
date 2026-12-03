@@ -5737,12 +5737,16 @@ function speak(text,priority){
 // Speaker/mute toggle on the nav screen (kept in sync with the settings switch).
 (function(){
   const btn=$$('voice-toggle'); if(!btn) return;
-  window._syncVoiceBtn=()=>{ btn.textContent=prefs.voice?'🔊':'🔇'; btn.classList.toggle('muted',!prefs.voice); const s=$$('s-voice'); if(s) s.checked=prefs.voice; };
+  // Clean line-icon speaker (matches the rest of the chrome) instead of the 🔊/🔇 emoji.
+  const spk='<path d="M11 4.7 6.2 8.5H3v7h3.2L11 19.3z" fill="currentColor" stroke="none"/>';
+  const VOICE_ON=`<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${spk}<path d="M15.4 9a4.3 4.3 0 0 1 0 6"/><path d="M18.2 6.6a8 8 0 0 1 0 10.8"/></svg>`;
+  const VOICE_OFF=`<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${spk}<path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg>`;
+  window._syncVoiceBtn=()=>{ btn.innerHTML=prefs.voice?VOICE_ON:VOICE_OFF; btn.classList.toggle('muted',!prefs.voice); const s=$$('s-voice'); if(s) s.checked=prefs.voice; };
   _syncVoiceBtn();
   btn.addEventListener('click',()=>{
     prefs.voice=!prefs.voice; savePrefs(); _syncVoiceBtn();
-    if(prefs.voice){ unlockVoice(); speak('Voice on'); showToast('🔊 Voice guidance on'); }
-    else { clearSpeak(); showToast('🔇 Voice muted'); }
+    if(prefs.voice){ unlockVoice(); speak('Voice on'); showToast('Voice guidance on'); }
+    else { clearSpeak(); showToast('Voice muted'); }
   });
 })();
 function checkVoice(mIdx,dist){
