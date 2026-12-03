@@ -126,6 +126,15 @@ html.theme-light #score-modal-banked,
 html.theme-light .acct-name,
 html.theme-light .accel-time { color: var(--text); }
 
+/* More light-mode contrast fixes (found via a contrast scan): secondary/placeholder/
+   accent text hardcoded light that became invisible on the now-light surfaces. */
+html.theme-light .rpt-cat { color: var(--text); }                    /* report category labels (#ccc) */
+html.theme-light #people-row .people-label,
+html.theme-light .hw-chip.hw-unset,
+html.theme-light .friend-chip.friend-add { color: var(--text-dim); } /* Set Home/Work · People · Add person (#94a3b8) */
+html.theme-light .more-item.po-dial .mi-lbl { color: #c20038; }      /* "Pulled over" red, darkened for light */
+html.theme-light .avoid-pill.active { color: #c1121f; }              /* active Tolls pill (pale red → dark red) */
+
 /* ── Shared material / utility layer ──────────────────────────────────────
    Reusable recipes so every panel, button and sheet shares one look. */
 .glass {
