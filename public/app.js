@@ -49,6 +49,7 @@ const getFavs   = () => { try { return JSON.parse(localStorage.getItem(FAVS_KEY)
 function addRecent(p) {
   const r = getRecent().filter(x => x.name !== p.name);
   r.unshift(p); localStorage.setItem(RECENT_KEY, JSON.stringify(r.slice(0, 8)));
+  renderIdleQuick();
 }
 function toggleFav(p) {
   const favs = getFavs();
@@ -65,6 +66,7 @@ const getShortcut = slot => { try { return JSON.parse(localStorage.getItem(short
 const setShortcut = (slot, p) => {
   if (p) localStorage.setItem(shortcutKey(slot), JSON.stringify({ name: p.name, sub: p.sub ?? '', lat: p.lat, lng: p.lng }));
   else localStorage.removeItem(shortcutKey(slot));
+  renderIdleQuick();
 };
 let _settingShortcut = null; // 'home' | 'work' while the user is picking a place to pin
 
@@ -3179,6 +3181,32 @@ function tryRoute(){
   closePlanner();
   calcRoute(from.lat,from.lng,toPlace.lat,toPlace.lng);
 }
+
+/* ── Idle quick-access: one-tap Home / Work / recent destinations right on the idle
+   bar, so returning drivers go somewhere familiar without opening search. Hidden
+   until there's at least one shortcut or recent, so first-run stays clean. ── */
+function routeToPlace(p){
+  if(!p) return;
+  addRecent(p);
+  toPlace=p; fromPlace=null;
+  const gps=userMarker?userMarker.getLngLat():null;
+  const from=gps?{lat:gps.lat,lng:gps.lng}:{lat:map.getCenter().lat,lng:map.getCenter().lng};
+  calcRoute(from.lat,from.lng,p.lat,p.lng);
+}
+function renderIdleQuick(){
+  const row=$$('idle-quick'); if(!row) return;
+  const chips=[]; const seen=new Set();
+  const push=(ico,label,place)=>{ if(place&&place.lat!=null&&!seen.has(place.name)){ chips.push({ico,label,place}); seen.add(place.name); } };
+  push('🏠','Home',getShortcut('home'));
+  push('💼','Work',getShortcut('work'));
+  for(const r of getRecent()){ if(chips.length>=4) break; push('📍',r.name,r); }
+  if(!chips.length){ row.classList.add('hidden'); row.innerHTML=''; document.body.classList.remove('has-idle-quick'); return; }
+  row.innerHTML=chips.map((c,i)=>`<button class="idle-chip" data-i="${i}" title="${escHtml(c.place.sub||c.label)}"><span class="idle-chip-ic">${c.ico}</span><span class="idle-chip-tx">${escHtml(c.label)}</span></button>`).join('');
+  row.classList.remove('hidden');
+  document.body.classList.add('has-idle-quick');
+  row.querySelectorAll('.idle-chip').forEach(b=>b.addEventListener('click',()=>routeToPlace(chips[+b.dataset.i].place)));
+}
+renderIdleQuick();
 
 // ── Bridge for race.js (keeps race logic decoupled from app internals) ────────
 window.ghostRace = {

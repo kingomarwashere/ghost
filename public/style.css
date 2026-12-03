@@ -1716,6 +1716,31 @@ body.searching  #radical-footer-root,
 body.previewing #radical-footer-root { display: none !important; }
 .handle-row { display:flex; justify-content:center; padding: 0 0 8px; }
 #idle-row { display: flex; gap: 10px; align-items: center; }
+/* One-tap Home / Work / recent chips. Floated ABOVE the idle bar (absolute) so the
+   bar's height — and every FAB positioned off it — stays unchanged; only the three
+   floating cards that share this strip get lifted (see .has-idle-quick below).
+   right:76px keeps the chips clear of the ⚠ report FAB. */
+#idle-quick { position: absolute; bottom: calc(100% + 2px); left: 12px; right: 76px;
+  display: flex; gap: 8px; padding-bottom: 2px; overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent);
+          mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); }
+#idle-quick::-webkit-scrollbar { display: none; }
+#idle-quick.hidden { display: none; }
+/* Lift the bottom cards above the chip strip when it's showing (idle only). */
+body.has-idle-quick:not(.navigating):not(.previewing):not(.searching) #install-toast,
+body.has-idle-quick:not(.navigating):not(.previewing):not(.searching) #resume-trip,
+body.has-idle-quick:not(.navigating):not(.previewing):not(.searching) #toast {
+  bottom: calc(150px + env(safe-area-inset-bottom)) !important;
+}
+.idle-chip { display: flex; align-items: center; gap: 7px; flex: 0 0 auto; max-width: 58vw;
+  padding: 9px 14px; border-radius: var(--r-pill); background: var(--s2); border: 1px solid var(--line-2);
+  color: var(--text); font-family: var(--font-ui); font-size: .85rem; font-weight: 600;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: transform var(--t-fast) var(--ease-out), background var(--t-fast) var(--ease-out); }
+.idle-chip-ic { font-size: 1rem; line-height: 1; flex: 0 0 auto; }
+.idle-chip-tx { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.idle-chip:active { transform: scale(.95); }
 #idle-search-btn {
   flex: 1; display: flex; align-items: center; gap: 10px;
   background: var(--s2); border: 1px solid var(--line-2);
