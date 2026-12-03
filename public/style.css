@@ -672,7 +672,7 @@ body.navigating #nav-speed-float { display: flex; }
 }
 #speed-limit-sign.over-limit { background: var(--red); border-color: var(--red); color: #fff; animation: pulse-red .6s ease infinite; }
 #current-speed {
-  font-family: var(--font-mono); font-size: 3.6rem; font-weight: 700; color: #fff; line-height: 1;
+  font-family: var(--font-mono); font-size: 3.6rem; font-weight: 700; color: var(--text); line-height: 1;
   letter-spacing: -0.04em; font-variant-numeric: tabular-nums;
   background: var(--glass-solid);
   border: 1px solid var(--line-2);
@@ -684,7 +684,7 @@ body.navigating #nav-speed-float { display: flex; }
 }
 #current-speed.over-limit { color: var(--red); }
 #current-speed small {
-  font-family: var(--font-ui); font-size: .55rem; font-weight: 700; color: rgba(255,255,255,.7);
+  font-family: var(--font-ui); font-size: .55rem; font-weight: 700; color: var(--text-dim);
   display: block; text-align: center; letter-spacing: 0.12em;
   text-transform: uppercase; margin-top: 2px;
 }
@@ -708,7 +708,7 @@ body.navigating #nav-speed-float { display: flex; }
 #nav-eta { white-space: nowrap; }
 .nav-footer-icon-btn {
   background: var(--s2); border: 1px solid var(--line-2);
-  border-radius: var(--r-md); color: #fff; cursor: pointer;
+  border-radius: var(--r-md); color: var(--text); cursor: pointer;
   width: 46px; height: 46px; flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;
   transition: background var(--t-fast) var(--ease-out), transform var(--t-fast) var(--ease-out);
@@ -1013,7 +1013,7 @@ body.navigating #recenter-btn { bottom: calc(178px + env(safe-area-inset-bottom)
   right: 16px;
   bottom: calc(90px + env(safe-area-inset-bottom));
   background: rgba(13,13,13,.92); border: 1.5px solid rgba(255,255,255,0.15);
-  border-radius: 14px; color: var(--text); cursor: pointer;
+  border-radius: 14px; color: #f3f5f7; cursor: pointer; /* bg is always dark → keep icon light */
   width: 50px; height: 50px; font-size: 1.1rem;
   display: flex; align-items: center; justify-content: center;
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
