@@ -134,6 +134,8 @@ html.theme-light .hw-chip.hw-unset,
 html.theme-light .friend-chip.friend-add { color: var(--text-dim); } /* Set Home/Work · People · Add person (#94a3b8) */
 html.theme-light .more-item.po-dial .mi-lbl { color: #c20038; }      /* "Pulled over" red, darkened for light */
 html.theme-light .avoid-pill.active { color: #c1121f; }              /* active Tolls pill (pale red → dark red) */
+html.theme-light #preview-camera-note,
+html.theme-light #preview-avoidance-note { color: #b45309; }         /* route notes: bright amber → dark amber */
 
 /* ── Shared material / utility layer ──────────────────────────────────────
    Reusable recipes so every panel, button and sheet shares one look. */
@@ -1354,12 +1356,13 @@ body.navigating #compass-widget { top: calc(env(safe-area-inset-top, 0px) + 250p
 /* ── Share button ────────────────────────────────── */
 #share-route-btn {
   padding: 15px 14px; border-radius: 99px;
-  background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,.12);
-  color: rgba(255,255,255,.7); cursor: pointer;
+  /* theme-aware (was hardcoded white → invisible on the light preview sheet) */
+  background: none; border: 1px solid var(--line-2);
+  color: var(--text-dim); cursor: pointer;
   font-size: .88rem; font-weight: 600; white-space: nowrap; flex-shrink: 0;
   transition: background .15s;
 }
-#share-route-btn:active { background: rgba(255,255,255,.14); }
+#share-route-btn:active { background: var(--s3); }
 
 /* ── Speed profile strip ─────────────────────────── */
 #speed-profile {
