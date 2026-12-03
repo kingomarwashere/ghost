@@ -24,7 +24,13 @@ const cam=new THREE.PerspectiveCamera(30,W/H,0.1,100); cam.position.set(-3.2,2.0
 const loader=new GLTFLoader();
 const draco=new DRACOLoader(); draco.setDecoderPath('https://unpkg.com/three@0.160.0/examples/jsm/libs/draco/');
 loader.setDRACOLoader(draco); loader.setMeshoptDecoder(MeshoptDecoder);
-function fit(obj){obj.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(obj);const s=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());const r=Math.max(s.x,s.z)||1;obj.position.set(-c.x,-b.min.y,-c.z);const g=new THREE.Group();g.add(obj);g.scale.setScalar(2.4/r);return g;}
+function fit(obj){obj.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(obj);const s=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());
+  // Normalise by the LARGEST dimension incl. height — footprint-only (max x,z) let
+  // tall/upright models (avocado, duck, eggplant) balloon and overflow the frame.
+  const r=Math.max(s.x,s.y,s.z)||1;const g=new THREE.Group();
+  // Centre the model at origin, scale, then lift the group to the camera's focus
+  // point (0,0.25,0) — so tall models frame centred, not bottom-aligned high.
+  obj.position.set(-c.x,-c.y,-c.z);g.add(obj);g.scale.setScalar(2.4/r);g.position.y=0.25;return g;}
 const gltf=await loader.loadAsync('/cars3d/'+file);
 let obj=gltf.scene; if(yaw){const g=new THREE.Group();g.add(obj);g.rotation.y=yaw*Math.PI/180;obj=g;}
 scene.add(fit(obj));
