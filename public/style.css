@@ -1557,6 +1557,14 @@ body.searching #park-fab, body.cams-open #park-fab { display: none !important; }
   box-shadow: var(--glow-accent);
 }
 #rcm-submit:disabled { opacity: .5; box-shadow: none; }
+/* Request-a-car optional photo picker */
+.rcm-photo-btn { display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 46px; margin: 2px 0 10px; padding: 8px; border-radius: var(--r-md);
+  border: 1px dashed var(--line-2); color: var(--text-dim); font-size: .85rem; font-weight: 600;
+  cursor: pointer; -webkit-tap-highlight-color: transparent; overflow: hidden; }
+.rcm-photo-btn:active { background: var(--s2); }
+#rcm-photo-preview { max-height: 120px; max-width: 100%; border-radius: var(--r-sm); object-fit: contain; }
+#rcm-photo-preview.hidden { display: none; }
 
 /* ── People (friends' addresses) ── */
 #people-row { padding: 4px 10px 0; }

@@ -1380,6 +1380,10 @@ let visibleLayers={police:true,speed:false,red_light:false,aircraft:false,polair
    render only what's relevant to the trip: markers on/near the route, plus police
    ("pigs") near the driver. Zooming back in shows everything again. */
 const ROUTE_ONLY_ZOOM = 14, ROUTE_NEAR_M = 450, PIG_NEAR_M = 3000;
+// Don't render camera markers more than this far ahead of the driver — at the 65°
+// nav tilt, far-ahead cameras project up near the horizon and pile into a floating
+// "row" over the distant/empty map. Voice alerts cover approaching cams separately.
+const CAM_AHEAD_M = 6000;
 function routeOnlyMode(){ return navState==='navigating' && routePoints.length>0 && map.getZoom() < ROUTE_ONLY_ZOOM; }
 function nearRoute(lat,lng,maxM){
   const n=routePoints.length; if(!n) return true;
@@ -1610,6 +1614,8 @@ async function loadCameras(){
         // in and out), regardless of the idle layer toggles — you want camera warnings
         // ahead. Off-route cameras stay hidden so the route isn't buried.
         if(!nearRoute(cam.lat,cam.lng,ROUTE_NEAR_M)) continue;
+        // …and not so far ahead they pile up near the tilted horizon (the "row in the ocean").
+        if(!nearDriver(cam.lat,cam.lng,CAM_AHEAD_M)) continue;
       }else{
         // Idle map: enforcement cameras hidden unless the user turned the layer on.
         if(cam.type==='speed' && !visibleLayers.speed) continue;
@@ -4549,8 +4555,32 @@ let _showroom=null;
 (()=>{
   const modal=$$('request-car-modal'), openBtn=$$('request-car-btn');
   if(!modal||!openBtn) return;
+  let photoData=null; // resized data URL of the picked photo, or null
+  const photoInput=$$('rcm-photo'), photoPreview=$$('rcm-photo-preview'), photoLabel=$$('rcm-photo-label');
+  // Downscale the chosen photo client-side so the upload stays small.
+  function readPhoto(file){
+    return new Promise(res=>{
+      if(!file){ res(null); return; }
+      const img=new Image(), url=URL.createObjectURL(file);
+      img.onload=()=>{ URL.revokeObjectURL(url);
+        const max=1280, scale=Math.min(1,max/Math.max(img.width,img.height));
+        const w=Math.round(img.width*scale), h=Math.round(img.height*scale);
+        const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
+        cv.getContext('2d').drawImage(img,0,0,w,h);
+        res(cv.toDataURL('image/jpeg',0.82));
+      };
+      img.onerror=()=>{ URL.revokeObjectURL(url); res(null); };
+      img.src=url;
+    });
+  }
+  function clearPhoto(){ photoData=null; if(photoInput)photoInput.value=''; if(photoPreview){photoPreview.src='';photoPreview.classList.add('hidden');} if(photoLabel)photoLabel.classList.remove('hidden'); }
+  photoInput?.addEventListener('change',async()=>{
+    const f=photoInput.files&&photoInput.files[0]; if(!f){ clearPhoto(); return; }
+    photoData=await readPhoto(f);
+    if(photoData&&photoPreview){ photoPreview.src=photoData; photoPreview.classList.remove('hidden'); photoLabel?.classList.add('hidden'); }
+  });
   const close=()=>modal.classList.add('hidden');
-  const open=()=>{ ['rcm-name','rcm-color','rcm-notes'].forEach(id=>{const el=$$(id); if(el) el.value='';}); modal.classList.remove('hidden'); setTimeout(()=>$$('rcm-name')?.focus(),60); };
+  const open=()=>{ ['rcm-name','rcm-color','rcm-notes'].forEach(id=>{const el=$$(id); if(el) el.value='';}); clearPhoto(); modal.classList.remove('hidden'); setTimeout(()=>$$('rcm-name')?.focus(),60); };
   openBtn.addEventListener('click',open);
   $$('rcm-close')?.addEventListener('click',close);
   modal.querySelector('.rcm-bg')?.addEventListener('click',close);
@@ -4560,7 +4590,7 @@ let _showroom=null;
     const btn=$$('rcm-submit'); btn.disabled=true; btn.textContent='Sending…';
     try{
       const r=await authFetch('/api/car-requests',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({car_name, color:($$('rcm-color')?.value||'').trim(), notes:($$('rcm-notes')?.value||'').trim()})});
+        body:JSON.stringify({car_name, color:($$('rcm-color')?.value||'').trim(), notes:($$('rcm-notes')?.value||'').trim(), photo:photoData||undefined})});
       if(r.ok){ close(); showToast('🚗 Request sent — thanks!'); } else showToast('Couldn’t send request');
     }catch{ showToast('No connection — try again'); }
     finally{ btn.disabled=false; btn.textContent='Send request'; }

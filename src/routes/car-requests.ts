@@ -20,11 +20,37 @@ carRequests.post('/', async (c) => {
 
   const id = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
   const now = Date.now();
-  await c.env.DB.prepare(
-    'INSERT INTO car_requests (id, user_id, car_name, color, notes, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-  ).bind(id, userId, car_name, color, notes, 'pending', now, now).run();
 
-  return c.json({ ok: true, id }, 201);
+  // Optional reference photo (data URL) → R2 under car-requests/<id>.
+  let photoKey: string | null = null;
+  const photo = typeof b?.photo === 'string' ? b.photo : '';
+  const m = photo.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+  if (m && c.env.PHOTOS) {
+    try {
+      const bytes = Uint8Array.from(atob(m[2]), (ch) => ch.charCodeAt(0));
+      if (bytes.length > 0 && bytes.length <= 4_000_000) { // ≤4MB
+        photoKey = `car-requests/${id}`;
+        await c.env.PHOTOS.put(photoKey, bytes, { httpMetadata: { contentType: m[1] } });
+      }
+    } catch { /* bad image → just skip it, still save the request */ }
+  }
+
+  await c.env.DB.prepare(
+    'INSERT INTO car_requests (id, user_id, car_name, color, notes, photo_key, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  ).bind(id, userId, car_name, color, notes, photoKey, 'pending', now, now).run();
+
+  return c.json({ ok: true, id, photo: !!photoKey }, 201);
+});
+
+// GET /api/car-requests/photo/:id — serve a request's reference photo from R2.
+carRequests.get('/photo/:id', async (c) => {
+  const id = c.req.param('id').replace(/[^a-f0-9]/gi, '').slice(0, 16);
+  const obj = await c.env.PHOTOS?.get(`car-requests/${id}`);
+  if (!obj) return c.notFound();
+  const h = new Headers();
+  h.set('Content-Type', obj.httpMetadata?.contentType || 'image/jpeg');
+  h.set('Cache-Control', 'public, max-age=86400');
+  return new Response(obj.body, { headers: h });
 });
 
 export default carRequests;

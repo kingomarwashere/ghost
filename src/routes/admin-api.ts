@@ -127,7 +127,7 @@ adminApi.get('/car-requests', async (c) => {
   if (!isAuthed(c)) return c.json({ error: 'unauthorized' }, 401);
   const limit = Math.min(parseInt(c.req.query('limit') ?? '200'), 1000);
   const rows = await c.env.DB.prepare(`
-    SELECT cr.id, cr.car_name, cr.color, cr.notes, cr.status, cr.created_at, u.username
+    SELECT cr.id, cr.car_name, cr.color, cr.notes, cr.status, cr.created_at, cr.photo_key, u.username
     FROM car_requests cr LEFT JOIN users u ON u.id = cr.user_id
     ORDER BY cr.created_at DESC LIMIT ?
   `).bind(limit).all();
