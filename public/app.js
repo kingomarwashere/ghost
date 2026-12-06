@@ -130,7 +130,7 @@ const routeOpts = { avoidTolls: prefs.avoidTolls??true, avoidHighways: false };
 ═══════════════════════════════════════════════ */
 // styleOverride is now persisted via prefs.styleOverride (see DEFAULT_PREFS)
 const LIGHT_STYLES = new Set(['light','voyager','terrain','satellite']);
-const DARK_STYLES  = new Set(['midnight','dark','gta']);
+const DARK_STYLES  = new Set(['midnight','dark','gta','rasterDark']);
 
 function isDark(lat, lng) {
   const now   = new Date();
@@ -380,6 +380,13 @@ function setupAuTiles(){
 
 // Raster fallback styles (satellite/terrain) as inline MapLibre style objects
 const RASTER_STYLES = {
+  // Plain image-tile dark basemap. MapLibre VECTOR tiles render black in the iOS
+  // WKWebView on some devices (WebGL limitation) — raster tiles always paint, so this
+  // is the reliable default inside the native app shell.
+  rasterDark: { version:8, sources:{
+      rd:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'],tileSize:256,attribution:'©Esri ©OpenStreetMap'},
+      rdl:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}'],tileSize:256},
+    }, layers:[{id:'bg',type:'raster',source:'rd'},{id:'bg-labels',type:'raster',source:'rdl'}] },
   satellite: { version:8, sources:{sat:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,attribution:'©Esri'}}, layers:[{id:'bg',type:'raster',source:'sat'}] },
   terrain:   { version:8, sources:{ter:{type:'raster',tiles:['https://a.tile.opentopomap.org/{z}/{x}/{y}.png'],tileSize:256,attribution:'©OpenStreetMap ©OpenTopoMap'}}, layers:[{id:'bg',type:'raster',source:'ter'}] },
 };
@@ -391,9 +398,15 @@ const _savedPos = JSON.parse(localStorage.getItem('radar_lastpos') ?? 'null');
 // created — so the UI theme never depends on the map initialising. For 'auto' this
 // falls back to dark, then autoNightCheck() resolves the solar value on style.load.
 applyChromeTheme();
+// Native WKWebView renders MapLibre VECTOR tiles black on some iOS devices — default
+// the native app shell to the reliable RASTER dark basemap (unless the user has picked
+// a style themselves). The web keeps the premium vector styles.
+if (window.__GHOST_NATIVE__ && !prefs.styleOverride && VECTOR_STYLES[prefs.mapStyle]) {
+  prefs.mapStyle = 'rasterDark';
+}
 const map = new maplibregl.Map({
   container:'map',
-  style: VECTOR_STYLES[prefs.mapStyle] || VECTOR_STYLES.voyager,
+  style: VECTOR_STYLES[prefs.mapStyle] || RASTER_STYLES[prefs.mapStyle] || VECTOR_STYLES.voyager,
   center: _savedPos ? [_savedPos.lng, _savedPos.lat] : [151.2093, -33.8688],
   zoom:   _savedPos ? 14 : 13,
   bearing:0, pitch:0,
@@ -4159,13 +4172,29 @@ function gpsErr(e){
 (function(){
   try{
     const cv=map.getCanvas();
-    cv.addEventListener('webglcontextlost', (e)=>{ e.preventDefault(); console.warn('WebGL context lost'); }, false);
+    let _glReloadT=null;
+    cv.addEventListener('webglcontextlost', (e)=>{
+      e.preventDefault(); console.warn('WebGL context lost');
+      // Some iOS WKWebViews kill the GL context permanently (never fire
+      // webglcontextrestored) → a stuck black map. If it hasn't come back shortly,
+      // hard-reload for a fresh context. Guard to a couple of attempts per session
+      // so we never loop on a device that genuinely can't do WebGL.
+      clearTimeout(_glReloadT);
+      _glReloadT=setTimeout(()=>{
+        let n=+(sessionStorage.getItem('glReloads')||0);
+        if(n<2){ sessionStorage.setItem('glReloads', String(n+1)); try{ location.reload(); }catch(_){} }
+      }, 4500);
+    }, false);
     cv.addEventListener('webglcontextrestored', ()=>{
       console.warn('WebGL context restored — rebuilding layers');
+      clearTimeout(_glReloadT);
       try{ setupMapLayers(); }catch(_){}
       try{ if(navState==='navigating' && routePoints.length) updateRouteStyling(_lastRouteIdx); }catch(_){}
       try{ map.triggerRepaint(); }catch(_){}
     }, false);
+    // Map's been alive a while → clear the reload guard so a later, unrelated blip
+    // still gets its recovery attempts.
+    map.once('idle', ()=>{ try{ sessionStorage.removeItem('glReloads'); }catch(_){} });
   }catch(_){}
 })();
 
@@ -5356,15 +5385,15 @@ function updateCompass(){
 // Wire map rotate event (fires on setBearing AND two-finger gesture)
 map.on('rotate', updateCompass);
 
-/* ── TEMP touch/gesture debug readout. OPT-IN ONLY via ?gdebug or localStorage.gdebug
-   ='1'. It used to auto-show inside the native app shell to diagnose the "two fingers
-   need three" idle-map report, but that plastered a green readout over the nav UI for
-   every TestFlight tester — so the native auto-on is removed now the fix has shipped.
-   It reports the element UNDER the fingers + the canvas's computed touch-action + which
-   MapLibre handler classes are present. Long-press the readout to dismiss. */
-if (location.search.includes('gdebug') || localStorage.getItem('gdebug') === '1') {
+/* ── TEMP touch/gesture debug readout. Auto-ON in the native shell again (the 2-finger
+   idle-map bug is STILL unfixed on TestFlight 34), plus opt-in via ?gdebug /
+   localStorage.gdebug='1'. Positioned bottom-left so it clears the nav instructions and
+   the map centre where you pinch. Reports finger count + the element UNDER the fingers +
+   the canvas's computed touch-action + which MapLibre map events fire during a gesture —
+   the exact things that reveal whether 2-finger touches reach the map. Long-press to hide. */
+if (location.search.includes('gdebug') || localStorage.getItem('gdebug') === '1' || window.__GHOST_NATIVE__) {
   const d = document.createElement('div');
-  d.style.cssText = 'position:fixed;top:64px;left:8px;z-index:999999;background:rgba(0,0,0,.86);color:#2bff88;font:11px/1.32 ui-monospace,monospace;padding:7px 9px;border-radius:7px;white-space:pre;box-shadow:0 2px 10px rgba(0,0,0,.5);max-width:72vw';
+  d.style.cssText = 'position:fixed;bottom:172px;left:8px;z-index:999999;background:rgba(0,0,0,.82);color:#2bff88;font:10px/1.3 ui-monospace,monospace;padding:6px 8px;border-radius:7px;white-space:pre;box-shadow:0 2px 10px rgba(0,0,0,.5);max-width:66vw;pointer-events:none';
   document.body.appendChild(d);
   // Long-press to hide (so it never traps a tester).
   let _hideT; d.addEventListener('touchstart', () => { _hideT = setTimeout(() => d.remove(), 650); }, { passive: true });
