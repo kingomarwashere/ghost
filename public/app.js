@@ -457,6 +457,12 @@ map.on('style.load', () => {
     const low=map.getZoom()<CLUSTER_SPLIT_Z && navState!=='navigating';
     setReportClusterData(lastReports); setReportClusterVisible(low);
   }
+  // Same for the camera clusters — re-feed from the last gated set so an overview
+  // map isn't left bare after a style swap (setupMapLayers recreated them hidden).
+  if(map.getSource('cameras-cluster-src')){
+    const low=map.getZoom()<CLUSTER_SPLIT_Z && navState!=='navigating';
+    setCameraClusterData(_camClusterFeats); setCameraClusterVisible(low);
+  }
   // Re-draw route after any style swap — covers preview and active nav
   if(routePoints.length) updateRouteGeoJSON();
   if(!_mapReady){
@@ -475,13 +481,14 @@ map.on('style.load', () => {
 });
 
 // Custom layer IDs — never touched by hideNavClutter
-const CUSTOM_LAYERS = new Set(['route-main','route-casing','route-traveled','route-alts','route-traffic','route-warn','heatmap-layer','traffic-flow-layer','3d-buildings','gta-poi','reports-cluster','reports-cluster-count','reports-cluster-point']);
+const CUSTOM_LAYERS = new Set(['route-main','route-casing','route-traveled','route-alts','route-traffic','route-warn','heatmap-layer','traffic-flow-layer','3d-buildings','gta-poi','reports-cluster','reports-cluster-count','reports-cluster-point','cameras-cluster','cameras-cluster-count','cameras-cluster-point']);
 
 // Below this zoom (and only when NOT navigating) report pins collapse into cluster
 // bubbles — "a cluster — zoom in to split it", as the first-run intro promises.
 // Matches the idle-map pin threshold so the swap is seamless.
 const CLUSTER_SPLIT_Z = 12;
 let _reportClusterClicks = false; // one-time click/hover handler guard
+let _camClusterClicks = false;    // same, for the camera cluster layer
 
 // Route line widths as zoom-interpolated expressions so the ribbon stays a
 // consistent, readable thickness from overview zoom down to the ~18-20 nav zoom
@@ -575,6 +582,38 @@ function setupMapLayers(){
       });
     }
   }
+  // Camera clustering — mirrors the report clusters so enforcement cameras collapse
+  // into "📷 N" bubbles at overview zoom instead of blanking off the map (they used
+  // to just vanish below z9). Blue to distinguish them from the red report clusters.
+  if(!map.getSource('cameras-cluster-src')){
+    map.addSource('cameras-cluster-src',{type:'geojson',data:emptyFC(),cluster:true,clusterMaxZoom:CLUSTER_SPLIT_Z-1,clusterRadius:48});
+    map.addLayer({id:'cameras-cluster',type:'circle',source:'cameras-cluster-src',filter:['has','point_count'],
+      layout:{visibility:'none'},paint:{
+        'circle-color':'#0ea5e9',
+        'circle-radius':['step',['get','point_count'],15, 10,20, 50,26],
+        'circle-stroke-width':2,'circle-stroke-color':'rgba(255,255,255,.3)','circle-opacity':0.9,
+      }});
+    map.addLayer({id:'cameras-cluster-count',type:'symbol',source:'cameras-cluster-src',filter:['has','point_count'],
+      layout:{visibility:'none','text-field':'📷 {point_count_abbreviated}','text-size':12,'text-allow-overlap':true,'text-ignore-placement':true},
+      paint:{'text-color':'#fff'}});
+    map.addLayer({id:'cameras-cluster-point',type:'symbol',source:'cameras-cluster-src',filter:['!',['has','point_count']],
+      layout:{visibility:'none','text-size':17,'text-allow-overlap':true,'text-ignore-placement':true,
+        'text-field':['match',['get','type'],'red_light','🔴','bus_lane','🚌','average_speed','📡','📷']}});
+    if(!_camClusterClicks){
+      _camClusterClicks=true;
+      map.on('click','cameras-cluster',async e=>{
+        const f=map.queryRenderedFeatures(e.point,{layers:['cameras-cluster']})[0]; if(!f) return;
+        try{ const z=await map.getSource('cameras-cluster-src').getClusterExpansionZoom(f.properties.cluster_id);
+          map.easeTo({center:f.geometry.coordinates,zoom:Math.max(z+1,CLUSTER_SPLIT_Z)}); }catch(_){}
+      });
+      map.on('click','cameras-cluster-point',e=>{ const f=e.features[0];
+        map.easeTo({center:f.geometry.coordinates,zoom:CLUSTER_SPLIT_Z+1}); });
+      ['cameras-cluster','cameras-cluster-point'].forEach(id=>{
+        map.on('mouseenter',id,()=>map.getCanvas().style.cursor='pointer');
+        map.on('mouseleave',id,()=>map.getCanvas().style.cursor='');
+      });
+    }
+  }
   // Traffic flow (TomTom, proxied via /api/traffic so the key stays server-side). A
   // raster congestion overlay (green→red), placed below labels so text stays readable.
   if(!map.getSource('traffic-flow')){
@@ -659,6 +698,7 @@ document.querySelectorAll('.style-btn').forEach(b=>b.classList.toggle('active',b
 let cameraMarkers=[];
 const cameraMarkerEls=new Map(); // camId → wrapper DOM element for ripple updates
 const cameraMarkerById=new Map(); // camId → {marker, wrap} for in-place diffing
+let _camClusterFeats=[]; // last gated camera set fed to the cluster source (for style-swap restore)
 function clearCameraMarkers(){ for(const e of cameraMarkerById.values()) e.marker.remove(); cameraMarkerById.clear(); cameraMarkerEls.clear(); cameraMarkers.length=0; }
 function clearMarkers(arr){ arr.forEach(m=>m.remove()); arr.length=0; }
 // Report markers are diffed (not torn down) each refresh — keyed by report id →
@@ -676,6 +716,19 @@ function setReportClusterData(reports){
 }
 function setReportClusterVisible(v){
   ['reports-cluster','reports-cluster-count','reports-cluster-point'].forEach(id=>{
+    if(map.getLayer(id)) map.setLayoutProperty(id,'visibility',v?'visible':'none');
+  });
+}
+// Camera cluster feed/visibility — the gated camera set (same one that would render
+// as HTML markers) collapsed into count bubbles at overview zoom.
+function setCameraClusterData(cams){
+  const src=map.getSource('cameras-cluster-src'); if(!src) return;
+  _camClusterFeats=cams||[];
+  src.setData({type:'FeatureCollection',features:_camClusterFeats.map(c=>(
+    {type:'Feature',geometry:{type:'Point',coordinates:[c.lng,c.lat]},properties:{type:c.type}}))});
+}
+function setCameraClusterVisible(v){
+  ['cameras-cluster','cameras-cluster-count','cameras-cluster-point'].forEach(id=>{
     if(map.getLayer(id)) map.setLayoutProperty(id,'visibility',v?'visible':'none');
   });
 }
@@ -1488,7 +1541,9 @@ window.vote=async(id,action)=>{try{await fetch(`/api/reports/${id}/${action}`,{m
    nearest one is announced; a batch just adds "(+N more)". */
 let _seenCops=null, _lastCopAnnounce=0;
 function detectNewCops(data){
-  const cops=(data||[]).filter(r=>r.type==='police');
+  // Announce fresh police AND speed-trap sightings (speed traps were silently
+  // ignored before — now they get the same "reported at <suburb>" call-out).
+  const cops=(data||[]).filter(r=>r.type==='police'||r.type==='speed_trap');
   if(_seenCops===null){ _seenCops=new Set(cops.map(c=>String(c.id))); return; } // seed silently on first load
   const fresh=cops.filter(c=>!_seenCops.has(String(c.id)));
   if(!fresh.length) return;
@@ -1510,7 +1565,9 @@ async function announceCop(r, more){
     where=p.district||p.locality||p.suburb||p.city||p.town||p.village||p.name||p.county||'';
   }catch{}
   const extra=more>0?` (+${more} more)`:'';
-  showToast(where?`🚓 Police reported at ${where}${extra}`:`🚓 Police reported nearby${extra}`, 3800);
+  const isTrap=r.type==='speed_trap';
+  const icon=isTrap?'📷':'🚓', what=isTrap?'Speed trap':'Police';
+  showToast(where?`${icon} ${what} reported at ${where}${extra}`:`${icon} ${what} reported nearby${extra}`, 3800);
   if(prefs.haptic&&navigator.vibrate) navigator.vibrate(30);
 }
 
@@ -1611,7 +1668,9 @@ $$('route-cams-close')?.addEventListener('click',()=> setRouteCamsOpen(false));
 
 async function loadCameras(){
   const nav = navState==='navigating';
-  if(map.getZoom()<9 && !nav){clearCameraMarkers();return;}
+  // Overview zoom (idle) → collapse cameras into count bubbles instead of blanking
+  // the map; detail zoom / navigating → individual HTML markers (ripple-aware).
+  const lowZoom = map.getZoom()<CLUSTER_SPLIT_Z && !nav;
   const b=map.getBounds();
   const p=new URLSearchParams({swlat:b.getSouth(),swlng:b.getWest(),nelat:b.getNorth(),nelng:b.getEast()});
   try{
@@ -1636,6 +1695,14 @@ async function loadCameras(){
       }
       desired.set(String(cam.id), cam);
     }
+    // Overview zoom → feed the cluster source + drop HTML markers; detail zoom → reverse.
+    if(lowZoom){
+      setCameraClusterData([...desired.values()]);
+      setCameraClusterVisible(true);
+      clearCameraMarkers();
+      return;
+    }
+    setCameraClusterVisible(false);
     // Remove cameras no longer wanted (out of view / filtered / off-route).
     for(const [id,e] of cameraMarkerById){
       if(!desired.has(id)){ e.marker.remove(); cameraMarkerById.delete(id); cameraMarkerEls.delete(id); }
@@ -2124,6 +2191,71 @@ quickReportEl.querySelectorAll('.qr-btn:not(.qr-more)').forEach(b=>{
 $$('qr-more').addEventListener('click',()=>{ closeQuickReport(); openReportSheet(); });
 quickReportEl.addEventListener('click',e=>{ if(e.target===quickReportEl) closeQuickReport(); }); // tap-outside dismiss
 
+/* ── Voice-to-report: hands-free "cop ahead" ──────────────────────────────────
+   Tap the mic and say what's ahead ("police", "speed camera", "crash", "hazard").
+   Ghost matches a keyword and files the report at your current position — no
+   tapping while driving. webkitSpeechRecognition only; the mic hides where it's
+   unavailable (some WKWebViews), so the manual buttons always remain. */
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+(function initVoiceReport(){
+  const micBtns=[$$('qr-mic'),$$('rpt-mic')].filter(Boolean);
+  const overlay=$$('voice-report');
+  if(!SpeechRec || !overlay){ micBtns.forEach(b=>b.classList.add('hidden')); return; }
+  const card=$$('voice-card'), statusEl=$$('voice-status'), heardEl=$$('voice-heard');
+  // Aussie slang included on purpose — booze bus, RBT, paddy wagon, the lot.
+  const VOICE_MAP=[
+    [/\b(cop|cops|police|pig|pigs|5.?0|po.?po|popo|fuzz|booze\s*bus|rbt|paddy\s*wagon|highway\s*patrol)\b/i,'police','Police'],
+    [/\b(speed\s*(camera|trap)|mobile\s*camera|camera|radar|speed\s*cam|speedo)\b/i,'speed_trap','Speed trap'],
+    [/\b(crash|accident|collision|smash|prang|pile.?up|rear.?end)\b/i,'accident','Crash'],
+    [/\b(hazard|object|debris|pothole|animal|roo|kangaroo|breakdown|broken\s*down|danger|stopped\s*car)\b/i,'hazard','Hazard'],
+  ];
+  function parse(t){ if(!t) return null; for(const [re,type,label] of VOICE_MAP) if(re.test(t)) return {type,label}; return null; }
+  let rec=null, listening=false, fired=false, _timer=null;
+  function stop(){
+    listening=false; clearTimeout(_timer);
+    try{ rec&&rec.stop(); }catch(_){}
+    overlay.classList.add('hidden');
+  }
+  function fire(hit){
+    if(fired) return; fired=true;
+    statusEl.textContent=`${hit.label} ✓`; heardEl.textContent='Reported — thanks!';
+    card.classList.remove('voice-fail'); card.classList.add('voice-ok');
+    submitQuickReport(hit.type,hit.label,null); // same path as the manual quick buttons
+    setTimeout(stop,850);
+  }
+  function start(){
+    if(listening) return;
+    listening=true; fired=false;
+    card.classList.remove('voice-ok','voice-fail');
+    statusEl.textContent='Listening…'; heardEl.textContent='Say “cop ahead”, “speed camera”, “crash”…';
+    overlay.classList.remove('hidden');
+    let finalText='';
+    rec=new SpeechRec();
+    rec.lang='en-AU'; rec.interimResults=true; rec.maxAlternatives=3; rec.continuous=false;
+    rec.onresult=e=>{
+      let interim='';
+      for(let i=e.resultIndex;i<e.results.length;i++){ const r=e.results[i]; if(r.isFinal) finalText+=r[0].transcript; else interim+=r[0].transcript; }
+      heardEl.textContent=((finalText||interim)||'').trim()||'…';
+      const hit=parse(finalText||interim); if(hit) fire(hit); // fire the instant we hear a match
+    };
+    rec.onerror=e=>{
+      if(e.error==='not-allowed'||e.error==='service-not-allowed'){ statusEl.textContent='Mic blocked'; heardEl.textContent='Enable microphone access to report by voice'; }
+      setTimeout(stop,1500);
+    };
+    rec.onend=()=>{
+      if(!listening||fired) return;
+      const hit=parse(finalText);
+      if(hit) fire(hit);
+      else { statusEl.textContent='Didn’t catch that'; card.classList.add('voice-fail'); setTimeout(stop,1300); }
+    };
+    try{ rec.start(); }catch(_){ stop(); return; }
+    _timer=setTimeout(()=>{ try{ rec.stop(); }catch(_){} },7000); // don't listen forever
+  }
+  micBtns.forEach(b=>b.addEventListener('click',()=>{ closeQuickReport(); closeReportSheet(); start(); }));
+  $$('voice-cancel').addEventListener('click',stop);
+  overlay.addEventListener('click',e=>{ if(e.target===overlay) stop(); });
+})();
+
 /* ═══════════════════════════════════════════════
    SETTINGS PANEL
 ═══════════════════════════════════════════════ */
@@ -2545,6 +2677,10 @@ let lastRefreshedMidx=-1; // {lat,lng,dismissDist} — persists bar until hazard
 let schoolZones=[];
 let headingUpMode=false;
 let arrivedFlag=false, _plannedArriveMs=0;
+// Per-trip tally for the arrival "Ghost had your back" insight — distinct cameras,
+// police and speed traps we alerted on during the drive (Sets dedupe re-alerts).
+let _tripStats=null;
+function resetTripStats(){ _tripStats={cams:new Set(),cops:new Set(),traps:new Set()}; }
 
 /* ── Open / close planner ──────────────────────── */
 plannerBack.addEventListener('click', closePlanner);
@@ -3936,6 +4072,7 @@ function startNav(){
   notifyNativeDrive(true);
   renderParkedCar(); // you're in the car now — hide the parked marker/chip
   currentMidx=0; lastVoice=-1; offCount=0; alertedIds.clear();
+  resetTripStats(); // fresh "cameras/police flagged this trip" tally
   // Fresh GPS state for this trip: drop any stale position (so the first fix isn't
   // diffed against a far-away one) and open a settling window that suppresses the
   // early coarse-fix teleport → false speed + wanted stars.
@@ -4987,9 +5124,14 @@ function onGPS(pos){
   _setMotionTarget(dispLat,dispLng,dispHdg,speedMs);
   // Motion + 60fps camera follow run continuously in _motionFrame
 
+  // Speed limit is an O(ways×segments) scan over all in-memory OSM ways — compute
+  // it ONCE per fix and reuse for the speedo, the wanted-level meter and congestion
+  // detection below (was recomputed 3× per GPS tick with identical coords).
+  const curLim=getSpeedLimit(lat,lng);
+
   if(navState==='navigating'){
     currentSpeedEl.innerHTML=fmtSpeed(speedMs);
-    const lim=getSpeedLimit(lat,lng);
+    const lim=curLim;
     const dispLim=lim?(prefs.unit==='mph'?Math.round(lim*0.621):lim):null;
     const speedDisp=prefs.unit==='mph'?toMph(speedMs):toKmh(speedMs);
     const over=dispLim&&speedDisp>dispLim;
@@ -5003,13 +5145,13 @@ function onGPS(pos){
   }
 
   // Always update wanted stars from speed (nav-only score handled inside updateGta)
-  { const _lim=getSpeedLimit(lat,lng); updateGta(speedMs,_lim,lat,lng); }
+  updateGta(speedMs,curLim,lat,lng);
 
   prevPos={lat,lng,ts:pos.timestamp,hdg};
   if(navState!=='navigating'||!routePoints.length)return;
 
   // Detect traffic from own sustained low speed → feeds the red route overlay
-  detectCongestion(lat,lng,speedMs*3.6,getSpeedLimit(lat,lng));
+  detectCongestion(lat,lng,speedMs*3.6,curLim);
   updateCongestionGlow(lat,lng); // red/amber edge glow when inside a jam
   window.Race?.tick(lat,lng);    // race: push my position + poll opponent
 
@@ -5390,8 +5532,12 @@ map.on('rotate', updateCompass);
    localStorage.gdebug='1'. Positioned bottom-left so it clears the nav instructions and
    the map centre where you pinch. Reports finger count + the element UNDER the fingers +
    the canvas's computed touch-action + which MapLibre map events fire during a gesture —
-   the exact things that reveal whether 2-finger touches reach the map. Long-press to hide. */
-if (location.search.includes('gdebug') || localStorage.getItem('gdebug') === '1' || window.__GHOST_NATIVE__) {
+   the exact things that reveal whether 2-finger touches reach the map. Long-press to hide.
+   NO LONGER auto-on in the native shell: the 2-finger bug was fixed (native reverted the
+   WKWebView touch hacks + fixed the black map), and leaving it on ran getComputedStyle +
+   elementFromPoint + a full textContent rebuild on EVERY touchmove/zoom/rotate frame for
+   every native user (battery/jank) plus a green box over their map. Opt-in only now. */
+if (location.search.includes('gdebug') || localStorage.getItem('gdebug') === '1') {
   const d = document.createElement('div');
   d.style.cssText = 'position:fixed;bottom:172px;left:8px;z-index:999999;background:rgba(0,0,0,.82);color:#2bff88;font:10px/1.3 ui-monospace,monospace;padding:6px 8px;border-radius:7px;white-space:pre;box-shadow:0 2px 10px rgba(0,0,0,.5);max-width:66vw;pointer-events:none';
   document.body.appendChild(d);
@@ -5646,6 +5792,7 @@ function checkProximityAlerts(lat,lng,userHeading,routeIdx){
       const limitStr=cam.speed_limit?` · ${cam.speed_limit} km/h`:'';
       const spokenLimit=cam.speed_limit?`, ${cam.speed_limit} kilometre hour zone`:'';
 
+      if(gate<400) _tripStats&&_tripStats.cams.add(camId); // flagged this trip (Set dedupes)
       if(gate<80&&!alertedIds.has(`c-${camId}-near`)){
         // Stage 3 — in capture zone
         alertedIds.add(`c-${camId}-near`);
@@ -5681,6 +5828,7 @@ function checkProximityAlerts(lat,lng,userHeading,routeIdx){
       const key=`r-${r.id}`;
       if(d<300&&!alertedIds.has(key)){
         alertedIds.add(key);
+        if(_tripStats){ (r.type==='police'?_tripStats.cops:_tripStats.traps).add(String(r.id)); }
         const label=r.type==='police'?'Police reported ahead':'Speed trap reported';
         showAlert('🚔',label,fmtDist(d),true,r.lat,r.lng,700);
         speak(`${label}, ${Math.round(d/50)*50} metres`,1);
@@ -6075,6 +6223,18 @@ function triggerArrival(){
     roastEl.innerHTML=`<div class="roast-line">${line}</div><div class="roast-sub">${when}</div>`;
   }
   const emojiEl=$$('arrival-emoji'); if(emojiEl) emojiEl.textContent=emoji;
+  // Trip insights — "Ghost flagged N cameras · M police · K speed traps" so the
+  // avoid-the-heat value is tangible at the end of every drive.
+  const insEl=$$('arrival-insights');
+  if(insEl){
+    const n=k=>_tripStats?_tripStats[k].size:0;
+    const camN=n('cams'), copN=n('cops'), trapN=n('traps'), bits=[];
+    if(camN)  bits.push(`${camN} camera${camN>1?'s':''}`);
+    if(copN)  bits.push(`${copN} police`);
+    if(trapN) bits.push(`${trapN} speed trap${trapN>1?'s':''}`);
+    if(bits.length){ insEl.textContent=`👻 Ghost flagged ${bits.join(' · ')} on this trip`; insEl.classList.remove('hidden'); }
+    else { insEl.textContent=''; insEl.classList.add('hidden'); }
+  }
   arrivalOverlay.classList.remove('hidden');
   [navInst,navFooter,alertBar].forEach(el=>el.classList.add('hidden'));
   releaseWakeLock();

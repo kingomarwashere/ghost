@@ -3088,3 +3088,48 @@ body.cams-open #more-dial { display: none; }
   font-family: var(--font-ui); font-weight: 600; font-size: .84rem;
 }
 #style-more-btn[aria-expanded="true"] { color: var(--text); }
+
+/* ── Voice-to-report ─────────────────────────────────────────────────────── */
+.qr-btn.qr-mic { background: var(--s1); color: var(--accent); }
+.rpt-mic {
+  width: 34px; height: 34px; border-radius: 50%; margin-left: auto; margin-right: 8px;
+  background: var(--s2); border: 1px solid var(--line-2); color: var(--accent);
+  cursor: pointer; font-size: 1rem; line-height: 1;
+  display: flex; align-items: center; justify-content: center;
+  transition: background var(--t-fast) var(--ease-out);
+}
+.rpt-mic:active { background: var(--s3); }
+#voice-report {
+  position: fixed; inset: 0; z-index: 2600;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(3,4,6,.66); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+#voice-card {
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 24px; padding: 30px 26px 24px; text-align: center;
+  max-width: 320px; width: calc(100% - 48px);
+  animation: popIn .32s cubic-bezier(.34,1.56,.64,1);
+}
+#voice-anim {
+  width: 92px; height: 92px; margin: 0 auto 16px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 2.6rem; color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  animation: voicePulse 1.3s ease-in-out infinite;
+}
+@keyframes voicePulse {
+  0%,100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); }
+  70%     { box-shadow: 0 0 0 22px color-mix(in srgb, var(--accent) 0%, transparent); }
+}
+#voice-status { font-size: 1.25rem; font-weight: 800; margin-bottom: 6px; color: var(--text); }
+#voice-heard  { font-size: .9rem; color: var(--muted); min-height: 1.2em; margin-bottom: 20px; }
+#voice-card.voice-ok   #voice-anim { background: color-mix(in srgb, #16a34a 24%, transparent); color: #22c55e; animation: none; }
+#voice-card.voice-fail #voice-anim { background: color-mix(in srgb, var(--danger) 20%, transparent); color: var(--danger); animation: none; }
+#voice-cancel {
+  background: var(--s2); border: 1px solid var(--line-2); border-radius: 12px;
+  color: var(--text); cursor: pointer; font-size: .9rem; font-weight: 700; padding: 11px 28px; width: 100%;
+}
+#arrival-insights {
+  margin: 2px 0 22px; font-size: .86rem; font-weight: 600;
+  color: var(--accent); line-height: 1.35;
+}

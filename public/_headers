@@ -1,0 +1,22 @@
+# Cloudflare Workers static-asset headers.
+# NOTE: app.js / style.css / index.html / sw.js are intentionally NOT listed —
+# they are not content-hashed and change every deploy, so they keep the default
+# revalidate-always policy (the service worker handles their freshness).
+
+# Version-pinned third-party libraries + bundled icon fonts. These paths only
+# ever change when we vendor a new version (new path), so cache them forever.
+/vendor/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Static car artwork + app icons + social image — effectively immutable
+# (a new car = a new filename), so a long cache is safe and cuts repeat loads.
+/cars/*
+  Cache-Control: public, max-age=2592000
+/carthumbs/*
+  Cache-Control: public, max-age=2592000
+/cars3d/*
+  Cache-Control: public, max-age=2592000
+/*.png
+  Cache-Control: public, max-age=2592000
+/icon.svg
+  Cache-Control: public, max-age=2592000

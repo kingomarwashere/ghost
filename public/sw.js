@@ -1,9 +1,10 @@
-const CACHE      = 'radar-v118';
+const CACHE      = 'radar-v120';
 const TILE_CACHE = 'radar-tiles-v1';
 const TILE_MAX   = 1500;
 const STATIC = ['/', '/index.html', '/app.js', '/style.css', '/manifest.json', '/icon.svg', '/car3d.js', '/game.js', '/race.js',
   '/vendor/phosphor/duotone/style.css', '/vendor/phosphor/duotone/Phosphor-Duotone.woff2',
-  '/vendor/phosphor/fill/style.css', '/vendor/phosphor/fill/Phosphor-Fill.woff2'];
+  '/vendor/phosphor/fill/style.css', '/vendor/phosphor/fill/Phosphor-Fill.woff2',
+  '/vendor/maplibre/maplibre-gl.js', '/vendor/maplibre/maplibre-gl.css', '/vendor/pmtiles/pmtiles.js'];
 
 // Tile CDN hostnames to cache
 const TILE_HOSTS = [

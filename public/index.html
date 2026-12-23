@@ -70,7 +70,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <!-- Type system: Space Grotesk (display/headings) + Inter (UI/body) + Roboto Mono (numeric HUD) -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=Roboto+Mono:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="/vendor/maplibre/maplibre-gl.css">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -343,6 +343,7 @@
     <div id="arrival-title">You've arrived!</div>
     <div id="arrival-dest">–</div>
     <div id="arrival-roast"></div>
+    <div id="arrival-insights" class="hidden"></div>
     <button id="arrival-done">Done</button>
   </div>
 </div>
@@ -708,7 +709,18 @@
     <button class="qr-btn" data-type="accident" data-label="Crash"><span class="qr-emoji"><i class="ph-duotone ph-warning-octagon"></i></span><span>Crash</span></button>
     <button class="qr-btn" data-type="hazard" data-label="Hazard"><span class="qr-emoji"><i class="ph-duotone ph-warning"></i></span><span>Hazard</span></button>
     <button class="qr-btn" data-type="speed_trap" data-label="Speed trap"><span class="qr-emoji"><i class="ph-duotone ph-camera"></i></span><span>Camera</span></button>
+    <button class="qr-btn qr-mic" id="qr-mic" title="Report by voice"><span class="qr-emoji"><i class="ph-duotone ph-microphone"></i></span><span>Voice</span></button>
     <button class="qr-btn qr-more" id="qr-more"><span class="qr-emoji">⋯</span><span>More</span></button>
+  </div>
+</div>
+
+<!-- ── Voice-to-report (hands-free) ──────────────── -->
+<div id="voice-report" class="hidden">
+  <div id="voice-card">
+    <div id="voice-anim"><i class="ph-duotone ph-microphone"></i></div>
+    <div id="voice-status">Listening…</div>
+    <div id="voice-heard">Say “cop ahead”, “speed camera”, “crash”…</div>
+    <button id="voice-cancel">Cancel</button>
   </div>
 </div>
 
@@ -719,6 +731,7 @@
     <div class="rpt-drag-handle"></div>
     <div class="rpt-header">
       <span class="rpt-title">What do you see?</span>
+      <button class="rpt-mic" id="rpt-mic" title="Report by voice"><i class="ph-duotone ph-microphone"></i></button>
       <button class="rpt-close" id="rpt-close1">✕</button>
     </div>
     <div id="rpt-categories">
@@ -880,8 +893,8 @@
   </div>
 </div>
 
-<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script src="https://unpkg.com/pmtiles@3.2.1/dist/pmtiles.js"></script>
+<script src="/vendor/maplibre/maplibre-gl.js"></script>
+<script src="/vendor/pmtiles/pmtiles.js"></script>
 <script type="importmap">
 { "imports": {
   "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
