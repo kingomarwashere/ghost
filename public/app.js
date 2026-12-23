@@ -2764,21 +2764,30 @@ function _setMotionTarget(lat,lng,hdg,spd){
   if(_mRaf==null){ _mLastFrame=now; _mRaf=requestAnimationFrame(_motionFrame); }
 }
 
+// Child-element refs cached by marker element identity: this runs at 60fps and
+// was doing up to 3 querySelector calls per frame. The marker is only ever
+// rebuilt via makeUserMarker (new element), so re-query only when el changes.
+let _mtCache={el:null,wrap:null,tilt:null,svg:null};
 function _syncMarkerTransform(){
   if(!userMarker)return;
   const el=userMarker.getElement();
+  if(el!==_mtCache.el){
+    const wrap=el.querySelector('.car3d-wrap');
+    _mtCache={el,wrap,tilt:wrap?wrap.querySelector('.car3d-tilt'):null,svg:wrap?null:el.querySelector('svg,.user-arrow')};
+  }
   const rot=_mCurHdg-map.getBearing();
-  const pitch=map.getPitch();
-  const wrap=el.querySelector('.car3d-wrap');
-  if(wrap){
-    wrap.style.transform=`rotate(${rot}deg)`;
-    const tilt=wrap.querySelector('.car3d-tilt');
-    if(tilt) tilt.style.transform=`rotateX(${pitch}deg)`;
+  if(_mtCache.wrap){
+    _mtCache.wrap.style.transform=`rotate(${rot}deg)`;
+    if(_mtCache.tilt) _mtCache.tilt.style.transform=`rotateX(${map.getPitch()}deg)`;
     return;
   }
-  const svg=el.querySelector('svg,.user-arrow');
-  if(svg) svg.style.transform=`rotate(${rot}deg)`;
+  if(_mtCache.svg) _mtCache.svg.style.transform=`rotate(${rot}deg)`;
 }
+
+// Camera padding for the 60fps nav follow — car rides in the lower third. Kept
+// as one persistent object; .top is recomputed only on viewport resize.
+const _NAV_PAD={top:Math.round(window.innerHeight*0.30),bottom:0,left:0,right:0};
+addEventListener('resize',()=>{ _NAV_PAD.top=Math.round(window.innerHeight*0.30); },{passive:true});
 
 function _motionFrame(ts){
   if(!userMarker||!_mv||!_mt){ _mRaf=null; return; }
@@ -2828,8 +2837,9 @@ function _motionFrame(ts){
   window.Car3D?.setPos(_mv.lng,_mv.lat,_mv.hdg);
   _syncRouteLine(_mv.lat, _mv.lng);
 
-  // Drive the map camera at 60fps — car sits in lower third via top padding
-  const _NAV_PAD={top:Math.round(window.innerHeight*0.30),bottom:0,left:0,right:0};
+  // Drive the map camera at 60fps — car sits in lower third via top padding.
+  // _NAV_PAD is a persistent object (top refreshed on resize) so we don't
+  // allocate a new object + read innerHeight on every one of 60 frames/sec.
   if(navState==='navigating' && !userPanning){
     if(perspective3D){
       map.jumpTo({center:[_mv.lng,_mv.lat],bearing:_mv.hdg,pitch:65,zoom:targetNavZoom(_mLastSpeedMs),padding:_NAV_PAD});
@@ -5479,8 +5489,14 @@ function updateNavPanel(distToTurn){
 }
 
 let _lastLimit=null, _lastLimitAtM=-1e9;
+let _slCache={lat:NaN,lng:NaN,val:null};
 function getSpeedLimit(lat,lng){
   const clat=lat??prevPos?.lat, clng=lng??prevPos?.lng;
+  // Memoize by position: this is an O(ways×segments) scan, and within one GPS fix
+  // both onGPS and updateNavPanel ask for the limit at the same spot. The car moves
+  // each fix so the key changes tick-to-tick (always fresh) — only same-position
+  // repeat calls reuse the result.
+  if(clat===_slCache.lat && clng===_slCache.lng) return _slCache.val;
   let lim=null;
   // 1. Limit provided by the routing engine for the current maneuver.
   const m=maneuvers[currentMidx];
@@ -5502,11 +5518,14 @@ function getSpeedLimit(lat,lng){
       if(cam.speed_limit && haversine(clat,clng,cam.lat,cam.lng)<300){ lim=cam.speed_limit; break; }
     }
   }
-  if(lim!=null){ _lastLimit=lim; _lastLimitAtM=_drProgressM; return lim; }
+  let out;
+  if(lim!=null){ _lastLimit=lim; _lastLimitAtM=_drProgressM; out=lim; }
   // 4. Hold the last known limit through a short data gap only (~1.2km) so a stale
   //    limit from a road we already turned off can't linger for kilometres.
-  if(_lastLimit!=null && (_drProgressM-_lastLimitAtM)<1200) return _lastLimit;
-  return null;
+  else if(_lastLimit!=null && (_drProgressM-_lastLimitAtM)<1200) out=_lastLimit;
+  else out=null;
+  _slCache={lat:clat,lng:clng,val:out};
+  return out;
 }
 
 /* ── Compass widget — driven by map's rotate event ── */
